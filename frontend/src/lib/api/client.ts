@@ -1,0 +1,75 @@
+import axios, { type InternalAxiosRequestConfig } from 'axios';
+
+import type { TokenRefreshHandler } from '../../types/api';
+import { normalizeApiError } from './errors';
+import { authTokenStore } from './tokenStorage';
+
+const DEFAULT_API_BASE_URL = 'http://localhost:8000/api';
+
+export const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL?.trim() || DEFAULT_API_BASE_URL;
+
+interface RetryableRequestConfig extends InternalAxiosRequestConfig {
+  _retry?: boolean;
+}
+
+let refreshHandler: TokenRefreshHandler | null = null;
+let pendingRefresh: Promise<string | null> | null = null;
+
+/**
+ * Extension point for registering a JWT refresh handler in the auth feature.
+ */
+export function registerTokenRefreshHandler(
+  handler: TokenRefreshHandler | null,
+): void {
+  refreshHandler = handler;
+}
+
+export const apiClient = axios.create({
+  baseURL: API_BASE_URL,
+  headers: {
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+  },
+  timeout: 15000,
+});
+
+apiClient.interceptors.request.use((config) => {
+  const accessToken = authTokenStore.getAccessToken();
+  if (accessToken) {
+    config.headers.Authorization = `Bearer ${accessToken}`;
+  }
+  return config;
+});
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error: unknown) => {
+    if (axios.isAxiosError(error) && error.response?.status === 401) {
+      const originalRequest = error.config as
+        | RetryableRequestConfig
+        | undefined;
+
+      if (originalRequest && !originalRequest._retry && refreshHandler) {
+        originalRequest._retry = true;
+        try {
+          if (!pendingRefresh) {
+            pendingRefresh = refreshHandler().finally(() => {
+              pendingRefresh = null;
+            });
+          }
+
+          const nextAccessToken = await pendingRefresh;
+          if (nextAccessToken) {
+            originalRequest.headers.Authorization = `Bearer ${nextAccessToken}`;
+            return apiClient(originalRequest);
+          }
+        } catch (refreshError) {
+          return Promise.reject(normalizeApiError(refreshError));
+        }
+      }
+    }
+
+    return Promise.reject(normalizeApiError(error));
+  },
+);
