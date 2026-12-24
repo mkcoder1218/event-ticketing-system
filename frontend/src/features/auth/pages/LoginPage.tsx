@@ -1,5 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertCircle, CheckCircle2, Loader2, LogIn } from 'lucide-react';
+import {
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Loader2,
+  ShieldAlert,
+  Ticket,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate, type Location } from 'react-router-dom';
@@ -20,6 +27,7 @@ export function LoginPage() {
   const location = useLocation();
   const state = location.state as LoginLocationState | null;
   const [formError, setFormError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -72,117 +80,153 @@ export function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-md flex-col justify-center px-4 py-12">
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <div className="mb-6">
-          <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white">
-            <LogIn className="h-5 w-5" aria-hidden="true" />
+    <div className="min-h-screen bg-surface text-ink flex flex-col justify-between p-6">
+      <header className="max-w-5xl w-full mx-auto flex items-center justify-between">
+        <Link to="/" className="flex items-center gap-2.5 text-ink">
+          <span className="w-8 h-8 rounded-lg bg-navy text-white flex items-center justify-center">
+            <Ticket className="w-4 h-4" aria-hidden="true" />
+          </span>
+          <span className="text-lg font-semibold tracking-tight">Eventra</span>
+        </Link>
+      </header>
+
+      <main className="max-w-md w-full mx-auto my-8">
+        <section className="bg-surface-card border border-outline-variant rounded-xl p-8 shadow-xs flex flex-col gap-6">
+          <div className="flex flex-col gap-1.5">
+            <h1 className="text-[22px] leading-7 font-semibold tracking-tight text-ink">
+              Sign in to Eventra
+            </h1>
+            <p className="text-sm text-ink-muted">
+              Access your tickets, organizer workspace, or gate console.
+            </p>
           </div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-            Sign in
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Access your Event Ticketing System account.
+
+          {state?.registered ? (
+            <div
+              role="status"
+              className="p-3.5 rounded-lg bg-[#DCFCE7] text-[#14532D] flex items-start gap-2.5"
+            >
+              <CheckCircle2
+                className="w-4 h-4 mt-0.5 shrink-0"
+                aria-hidden="true"
+              />
+              <span className="text-[13px] leading-[19px]">
+                Account created successfully. Sign in to continue.
+              </span>
+            </div>
+          ) : null}
+
+          {formError ? (
+            <div
+              role="alert"
+              className="p-3.5 rounded-lg bg-[#FEE2E2] text-[#7F1D1D] flex items-start gap-2.5"
+            >
+              <ShieldAlert
+                className="w-4 h-4 mt-0.5 shrink-0"
+                aria-hidden="true"
+              />
+              <span className="text-[13px] leading-[19px]">{formError}</span>
+            </div>
+          ) : null}
+
+          <form
+            onSubmit={handleSubmit(onSubmit)}
+            noValidate
+            className="flex flex-col gap-4"
+          >
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="login-username"
+                className="text-xs font-medium tracking-wide text-ink"
+              >
+                Username
+              </label>
+              <input
+                id="login-username"
+                type="text"
+                autoComplete="username"
+                placeholder="Enter your username"
+                disabled={isSubmitting}
+                className="w-full px-3.5 py-2.5 rounded-lg border border-outline-variant bg-surface-card text-sm text-ink placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:bg-surface-low"
+                {...register('username')}
+              />
+              {errors.username ? (
+                <p className="text-[13px] text-[#B91C1C]">
+                  {errors.username.message}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="login-password"
+                className="text-xs font-medium tracking-wide text-ink"
+              >
+                Password
+              </label>
+              <div className="relative flex items-center">
+                <input
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  disabled={isSubmitting}
+                  className="w-full pl-3.5 pr-10 py-2.5 rounded-lg border border-outline-variant bg-surface-card text-sm text-ink placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:bg-surface-low"
+                  {...register('password')}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-3 text-ink-muted hover:text-ink cursor-pointer"
+                >
+                  {showPassword ? (
+                    <EyeOff className="w-4 h-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="w-4 h-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+              {errors.password ? (
+                <p className="text-[13px] text-[#B91C1C]">
+                  {errors.password.message}
+                </p>
+              ) : null}
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full mt-2 py-3 rounded-lg bg-brand text-white hover:bg-brand-hover text-sm font-medium transition-colors duration-120 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  <span>Signing in...</span>
+                </>
+              ) : (
+                <span>Sign In</span>
+              )}
+            </button>
+          </form>
+
+          <p className="text-[13px] text-ink-muted text-center pt-3 border-t border-outline-variant">
+            New to Eventra?{' '}
+            <Link
+              to="/register"
+              className="text-xs font-medium text-brand hover:underline"
+            >
+              Create an account
+            </Link>
           </p>
-        </div>
+        </section>
+      </main>
 
-        {state?.registered ? (
-          <div
-            role="status"
-            className="mb-5 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"
-          >
-            <CheckCircle2
-              className="mt-0.5 h-4 w-4 shrink-0"
-              aria-hidden="true"
-            />
-            <span>Account created successfully. Sign in to continue.</span>
-          </div>
-        ) : null}
-
-        {formError ? (
-          <div
-            role="alert"
-            className="mb-5 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"
-          >
-            <AlertCircle
-              className="mt-0.5 h-4 w-4 shrink-0"
-              aria-hidden="true"
-            />
-            <span>{formError}</span>
-          </div>
-        ) : null}
-
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
-          <div>
-            <label
-              htmlFor="login-username"
-              className="block text-sm font-medium text-slate-700"
-            >
-              Username
-            </label>
-            <input
-              id="login-username"
-              type="text"
-              autoComplete="username"
-              disabled={isSubmitting}
-              className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-xs focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 disabled:bg-slate-100"
-              {...register('username')}
-            />
-            {errors.username ? (
-              <p className="mt-1 text-xs text-rose-600">
-                {errors.username.message}
-              </p>
-            ) : null}
-          </div>
-
-          <div>
-            <label
-              htmlFor="login-password"
-              className="block text-sm font-medium text-slate-700"
-            >
-              Password
-            </label>
-            <input
-              id="login-password"
-              type="password"
-              autoComplete="current-password"
-              disabled={isSubmitting}
-              className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-xs focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 disabled:bg-slate-100"
-              {...register('password')}
-            />
-            {errors.password ? (
-              <p className="mt-1 text-xs text-rose-600">
-                {errors.password.message}
-              </p>
-            ) : null}
-          </div>
-
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                <span>Signing in...</span>
-              </>
-            ) : (
-              <span>Sign in</span>
-            )}
-          </button>
-        </form>
-
-        <p className="mt-6 text-center text-sm text-slate-600">
-          Need an attendee account?{' '}
-          <Link
-            to="/register"
-            className="font-medium text-slate-900 underline underline-offset-4 hover:text-slate-700"
-          >
-            Register
-          </Link>
-        </p>
-      </div>
-    </main>
+      <footer className="max-w-5xl w-full mx-auto text-center">
+        <span className="text-[13px] text-ink-muted">
+          Protected by Eventra Session Security
+        </span>
+      </footer>
+    </div>
   );
 }
