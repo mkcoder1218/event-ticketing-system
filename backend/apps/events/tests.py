@@ -3,6 +3,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
@@ -11,7 +12,10 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.tickets.models import Purchase, Ticket
+
 from .models import Event
+from .services.event_service import update_event
 
 User = get_user_model()
 
@@ -538,3 +542,185 @@ class EventAPITests(APITestCase):
                 format="json",
             )
             self.assertEqual(bad_resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class EventCapacityUpdateTests(APITestCase):
+    def setUp(self):
+        self.organizer = User.objects.create_user(
+            username="cap_organizer",
+            email="cap_organizer@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ORGANIZER,
+        )
+        self.attendee = User.objects.create_user(
+            username="cap_attendee",
+            email="cap_attendee@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ATTENDEE,
+        )
+        now = timezone.now()
+        self.published_event = Event.objects.create(
+            organizer=self.organizer,
+            title="Capacity Event",
+            slug="capacity-event",
+            description="Event for capacity invariant tests.",
+            venue_name="Addis Arena",
+            venue_address="Addis Ababa, Ethiopia",
+            starts_at=now + timedelta(days=10),
+            ends_at=now + timedelta(days=10, hours=4),
+            ticket_price=Decimal("300.00"),
+            ticket_quantity=10,
+            status=Event.Status.PUBLISHED,
+            published_at=now,
+        )
+        self.draft_event = Event.objects.create(
+            organizer=self.organizer,
+            title="Draft Capacity Event",
+            slug="draft-capacity-event",
+            description="Draft event.",
+            venue_name="Addis Arena",
+            venue_address="Addis Ababa, Ethiopia",
+            starts_at=now + timedelta(days=12),
+            ends_at=now + timedelta(days=12, hours=4),
+            ticket_price=Decimal("200.00"),
+            ticket_quantity=10,
+            status=Event.Status.DRAFT,
+        )
+        self.cancelled_event = Event.objects.create(
+            organizer=self.organizer,
+            title="Cancelled Capacity Event",
+            slug="cancelled-capacity-event",
+            description="Cancelled event.",
+            venue_name="Addis Arena",
+            venue_address="Addis Ababa, Ethiopia",
+            starts_at=now + timedelta(days=14),
+            ends_at=now + timedelta(days=14, hours=4),
+            ticket_price=Decimal("200.00"),
+            ticket_quantity=10,
+            status=Event.Status.CANCELLED,
+        )
+
+    def _issue_tickets(self, event, count):
+        purchase = Purchase.objects.create(
+            attendee=self.attendee,
+            event=event,
+            quantity=count,
+            unit_price=event.ticket_price,
+            status=Purchase.Status.SUCCEEDED,
+        )
+        for _ in range(count):
+            Ticket.objects.create(
+                purchase=purchase,
+                event=event,
+                attendee=self.attendee,
+            )
+
+    def _authenticate_organizer(self):
+        token = str(RefreshToken.for_user(self.organizer).access_token)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+
+    def test_rejects_reducing_capacity_below_issued_tickets_and_keeps_event_unchanged(self):
+        self._issue_tickets(self.published_event, 5)
+
+        with self.assertRaises(ValidationError) as ctx:
+            update_event(
+                event=self.published_event,
+                validated_data={
+                    "ticket_quantity": 4,
+                    "title": "Should Not Persist",
+                },
+            )
+        self.assertIn("ticket_quantity", ctx.exception.message_dict)
+
+        self.published_event.refresh_from_db()
+        self.assertEqual(self.published_event.ticket_quantity, 10)
+        self.assertEqual(self.published_event.title, "Capacity Event")
+
+        self._authenticate_organizer()
+        response = self.client.patch(
+            reverse("events:event-detail", kwargs={"slug": self.published_event.slug}),
+            data={"ticket_quantity": 4},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("ticket_quantity", response.data)
+        self.published_event.refresh_from_db()
+        self.assertEqual(self.published_event.ticket_quantity, 10)
+
+    def test_allows_capacity_equal_to_issued_tickets(self):
+        self._issue_tickets(self.published_event, 5)
+
+        updated = update_event(
+            event=self.published_event,
+            validated_data={"ticket_quantity": 5},
+        )
+        self.assertEqual(updated.ticket_quantity, 5)
+        self.published_event.refresh_from_db()
+        self.assertEqual(self.published_event.ticket_quantity, 5)
+
+    def test_allows_increasing_capacity_with_issued_tickets(self):
+        self._issue_tickets(self.published_event, 5)
+
+        updated = update_event(
+            event=self.published_event,
+            validated_data={"ticket_quantity": 15},
+        )
+        self.assertEqual(updated.ticket_quantity, 15)
+        self.published_event.refresh_from_db()
+        self.assertEqual(self.published_event.ticket_quantity, 15)
+
+    def test_allows_changing_capacity_when_no_tickets_issued(self):
+        updated = update_event(
+            event=self.published_event,
+            validated_data={"ticket_quantity": 3},
+        )
+        self.assertEqual(updated.ticket_quantity, 3)
+
+    def test_pending_purchases_do_not_count_as_issued_tickets(self):
+        Purchase.objects.create(
+            attendee=self.attendee,
+            event=self.published_event,
+            quantity=8,
+            unit_price=self.published_event.ticket_price,
+            status=Purchase.Status.PENDING,
+        )
+
+        updated = update_event(
+            event=self.published_event,
+            validated_data={"ticket_quantity": 4},
+        )
+        self.assertEqual(updated.ticket_quantity, 4)
+
+    def test_draft_and_published_event_updates_remain_intact(self):
+        updated_draft = update_event(
+            event=self.draft_event,
+            validated_data={
+                "title": "Updated Draft Capacity Event",
+                "ticket_price": Decimal("250.00"),
+                "status": Event.Status.PUBLISHED,
+            },
+        )
+        self.assertEqual(updated_draft.title, "Updated Draft Capacity Event")
+        self.assertEqual(updated_draft.ticket_price, Decimal("250.00"))
+        self.assertEqual(updated_draft.status, Event.Status.DRAFT)
+
+        updated_published = update_event(
+            event=self.published_event,
+            validated_data={"title": "Updated Published Capacity Event"},
+        )
+        self.assertEqual(
+            updated_published.title,
+            "Updated Published Capacity Event",
+        )
+        self.assertEqual(updated_published.status, Event.Status.PUBLISHED)
+
+    def test_cancelled_events_remain_non_editable(self):
+        with self.assertRaises(ValidationError) as ctx:
+            update_event(
+                event=self.cancelled_event,
+                validated_data={"title": "Attempted Update"},
+            )
+        self.assertIn("status", ctx.exception.message_dict)
+
+        self.cancelled_event.refresh_from_db()
+        self.assertEqual(self.cancelled_event.title, "Cancelled Capacity Event")

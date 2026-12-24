@@ -3,6 +3,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.events.models import Event
+from apps.tickets.models import Ticket
 
 
 def create_event(*, organizer, validated_data: dict) -> Event:
@@ -20,26 +21,42 @@ def create_event(*, organizer, validated_data: dict) -> Event:
     )
 
 
+@transaction.atomic
 def update_event(*, event: Event, validated_data: dict) -> Event:
     """Update editable fields on an existing event without altering protected fields."""
-    if event.status == Event.Status.CANCELLED:
+    locked_event = Event.objects.select_for_update().get(pk=event.pk)
+
+    if locked_event.status == Event.Status.CANCELLED:
         raise ValidationError({"status": "Cancelled events cannot be edited."})
 
-    # Published events remain editable for now; ticket-related restrictions will be added with Tickets.
+    resulting_capacity = validated_data.get(
+        "ticket_quantity",
+        locked_event.ticket_quantity,
+    )
+    issued_tickets = Ticket.objects.filter(event_id=locked_event.pk).count()
+    if resulting_capacity < issued_tickets:
+        raise ValidationError(
+            {
+                "ticket_quantity": (
+                    "Ticket quantity cannot be less than the number of issued tickets."
+                )
+            }
+        )
+
     protected_fields = {"organizer", "status", "published_at"}
     update_fields = []
 
     for field, value in validated_data.items():
         if field in protected_fields:
             continue
-        setattr(event, field, value)
+        setattr(locked_event, field, value)
         update_fields.append(field)
 
     if update_fields:
         update_fields.append("updated_at")
-        event.save(update_fields=update_fields)
+        locked_event.save(update_fields=update_fields)
 
-    return event
+    return locked_event
 
 
 def _validate_event_publishable(event: Event) -> None:
