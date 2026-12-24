@@ -10,8 +10,13 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, connection, transaction
 from django.db.models import ProtectedError
 from django.test import TestCase, TransactionTestCase
+from django.urls import reverse
 from django.utils import timezone
+from rest_framework import status
+from rest_framework.test import APITestCase
+from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.checkins.models import CheckIn
 from apps.events.models import Event
 
 from .models import PaymentAttempt, Purchase, Ticket
@@ -795,3 +800,372 @@ class PaymentConcurrencyTests(TransactionTestCase):
             1,
         )
         self.assertEqual(PaymentAttempt.objects.count(), 1)
+
+
+class TicketAPITests(APITestCase):
+    def setUp(self):
+        self.organizer = User.objects.create_user(
+            username="api_tkt_organizer",
+            email="api_tkt_organizer@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ORGANIZER,
+        )
+        self.attendee = User.objects.create_user(
+            username="api_tkt_attendee",
+            email="api_tkt_attendee@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ATTENDEE,
+        )
+        self.other_attendee = User.objects.create_user(
+            username="api_tkt_other_attendee",
+            email="api_tkt_other_attendee@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ATTENDEE,
+        )
+        self.door_staff = User.objects.create_user(
+            username="api_tkt_doorstaff",
+            email="api_tkt_doorstaff@example.com",
+            password="StrongPassword123!",
+            role=User.Role.DOOR_STAFF,
+        )
+        now = timezone.now()
+        self.published_event = Event.objects.create(
+            organizer=self.organizer,
+            title="Ticket API Concert",
+            slug="ticket-api-concert",
+            description="Concert for API tests.",
+            venue_name="Addis Arena",
+            venue_address="Addis Ababa, Ethiopia",
+            starts_at=now + timedelta(days=10),
+            ends_at=now + timedelta(days=10, hours=4),
+            ticket_price=Decimal("300.00"),
+            ticket_quantity=10,
+            status=Event.Status.PUBLISHED,
+            published_at=now,
+        )
+        self.draft_event = Event.objects.create(
+            organizer=self.organizer,
+            title="Draft API Concert",
+            slug="draft-api-concert",
+            description="Draft event.",
+            venue_name="Addis Arena",
+            venue_address="Addis Ababa, Ethiopia",
+            starts_at=now + timedelta(days=12),
+            ends_at=now + timedelta(days=12, hours=4),
+            ticket_price=Decimal("200.00"),
+            ticket_quantity=10,
+            status=Event.Status.DRAFT,
+        )
+        self.purchase_url = reverse("tickets:purchase-create")
+        self.my_tickets_url = reverse("tickets:ticket-mine")
+
+    def _authenticate(self, user):
+        if user is None:
+            self.client.credentials()
+            return
+        token = str(RefreshToken.for_user(user).access_token)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+
+    def test_anonymous_requests_are_rejected(self):
+        purchase = create_purchase(
+            attendee=self.attendee,
+            event_id=self.published_event.pk,
+            quantity=1,
+        )
+        pay_url = reverse(
+            "tickets:purchase-pay",
+            kwargs={"purchase_id": purchase.pk},
+        )
+
+        self.assertEqual(
+            self.client.post(
+                self.purchase_url,
+                data={"event_id": self.published_event.pk, "quantity": 1},
+                format="json",
+            ).status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+        self.assertEqual(
+            self.client.post(
+                pay_url,
+                data={"outcome": "succeeded"},
+                format="json",
+            ).status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+        self.assertEqual(
+            self.client.get(self.my_tickets_url).status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+
+    def test_organizer_and_door_staff_are_restricted(self):
+        purchase = create_purchase(
+            attendee=self.attendee,
+            event_id=self.published_event.pk,
+            quantity=1,
+        )
+        pay_url = reverse(
+            "tickets:purchase-pay",
+            kwargs={"purchase_id": purchase.pk},
+        )
+
+        for user in (self.organizer, self.door_staff):
+            self._authenticate(user)
+            self.assertEqual(
+                self.client.post(
+                    self.purchase_url,
+                    data={"event_id": self.published_event.pk, "quantity": 1},
+                    format="json",
+                ).status_code,
+                status.HTTP_403_FORBIDDEN,
+            )
+            self.assertEqual(
+                self.client.post(
+                    pay_url,
+                    data={"outcome": "succeeded"},
+                    format="json",
+                ).status_code,
+                status.HTTP_403_FORBIDDEN,
+            )
+            self.assertEqual(
+                self.client.get(self.my_tickets_url).status_code,
+                status.HTTP_403_FORBIDDEN,
+            )
+
+    def test_attendee_can_create_purchase_ignoring_protected_fields(self):
+        self._authenticate(self.attendee)
+        response = self.client.post(
+            self.purchase_url,
+            data={
+                "event_id": self.published_event.pk,
+                "quantity": 2,
+                "attendee": self.other_attendee.pk,
+                "unit_price": "1.00",
+                "total_amount": "2.00",
+                "status": Purchase.Status.SUCCEEDED,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["quantity"], 2)
+        self.assertEqual(Decimal(response.data["unit_price"]), Decimal("300.00"))
+        self.assertEqual(Decimal(response.data["total_amount"]), Decimal("600.00"))
+        self.assertEqual(response.data["status"], Purchase.Status.PENDING)
+        self.assertEqual(response.data["event"]["slug"], self.published_event.slug)
+        self.assertIn("created_at", response.data)
+        self.assertIn("updated_at", response.data)
+
+        created = Purchase.objects.get(pk=response.data["id"])
+        self.assertEqual(created.attendee, self.attendee)
+
+    def test_purchase_rejects_invalid_event_and_quantity(self):
+        self._authenticate(self.attendee)
+
+        bad_cases = [
+            {"event_id": 999999, "quantity": 1},
+            {"event_id": self.draft_event.pk, "quantity": 1},
+            {"event_id": self.published_event.pk, "quantity": 0},
+            {"event_id": self.published_event.pk, "quantity": -2},
+            {"event_id": self.published_event.pk, "quantity": 11},
+        ]
+        for payload in bad_cases:
+            resp = self.client.post(
+                self.purchase_url,
+                data=payload,
+                format="json",
+            )
+            self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_attendee_can_complete_simulated_payment_and_receive_tickets(self):
+        self._authenticate(self.attendee)
+        purchase = create_purchase(
+            attendee=self.attendee,
+            event_id=self.published_event.pk,
+            quantity=2,
+        )
+        pay_url = reverse(
+            "tickets:purchase-pay",
+            kwargs={"purchase_id": purchase.pk},
+        )
+
+        response = self.client.post(
+            pay_url,
+            data={"outcome": "succeeded", "provider": "stripe"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["purchase_id"], purchase.pk)
+        self.assertEqual(
+            response.data["purchase_status"],
+            Purchase.Status.SUCCEEDED,
+        )
+        self.assertEqual(response.data["status"], PaymentAttempt.Status.SUCCEEDED)
+        self.assertEqual(response.data["provider"], "simulated")
+        self.assertEqual(Ticket.objects.filter(purchase=purchase).count(), 2)
+
+    def test_attendee_can_submit_failed_simulated_payment(self):
+        self._authenticate(self.attendee)
+        purchase = create_purchase(
+            attendee=self.attendee,
+            event_id=self.published_event.pk,
+            quantity=2,
+        )
+        pay_url = reverse(
+            "tickets:purchase-pay",
+            kwargs={"purchase_id": purchase.pk},
+        )
+
+        response = self.client.post(
+            pay_url,
+            data={"outcome": "failed"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.data["purchase_status"],
+            Purchase.Status.FAILED,
+        )
+        self.assertEqual(response.data["status"], PaymentAttempt.Status.FAILED)
+        self.assertEqual(Ticket.objects.filter(purchase=purchase).count(), 0)
+
+    def test_payment_requires_explicit_valid_outcome(self):
+        self._authenticate(self.attendee)
+        purchase = create_purchase(
+            attendee=self.attendee,
+            event_id=self.published_event.pk,
+            quantity=1,
+        )
+        pay_url = reverse(
+            "tickets:purchase-pay",
+            kwargs={"purchase_id": purchase.pk},
+        )
+
+        for payload in ({}, {"provider": "simulated"}, {"outcome": "pending"}):
+            response = self.client.post(
+                pay_url,
+                data=payload,
+                format="json",
+            )
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+            self.assertIn("outcome", response.data)
+
+    def test_payment_on_another_attendees_or_nonexistent_purchase_returns_404(
+        self,
+    ):
+        purchase = create_purchase(
+            attendee=self.attendee,
+            event_id=self.published_event.pk,
+            quantity=1,
+        )
+        other_pay_url = reverse(
+            "tickets:purchase-pay",
+            kwargs={"purchase_id": purchase.pk},
+        )
+        missing_pay_url = reverse(
+            "tickets:purchase-pay",
+            kwargs={"purchase_id": 999999},
+        )
+
+        self._authenticate(self.other_attendee)
+        other_resp = self.client.post(
+            other_pay_url,
+            data={"outcome": "succeeded"},
+            format="json",
+        )
+        missing_resp = self.client.post(
+            missing_pay_url,
+            data={"outcome": "succeeded"},
+            format="json",
+        )
+
+        self.assertEqual(other_resp.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(missing_resp.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(other_resp.data, missing_resp.data)
+
+    def test_payment_of_already_completed_purchase_is_rejected(self):
+        purchase = create_purchase(
+            attendee=self.attendee,
+            event_id=self.published_event.pk,
+            quantity=1,
+        )
+        process_simulated_payment(
+            attendee=self.attendee,
+            purchase_id=purchase.pk,
+        )
+
+        self._authenticate(self.attendee)
+        pay_url = reverse(
+            "tickets:purchase-pay",
+            kwargs={"purchase_id": purchase.pk},
+        )
+        response = self.client.post(
+            pay_url,
+            data={"outcome": "succeeded"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_my_tickets_returns_only_own_tickets_with_qr_and_event_data(self):
+        own_purchase = create_purchase(
+            attendee=self.attendee,
+            event_id=self.published_event.pk,
+            quantity=2,
+        )
+        process_simulated_payment(
+            attendee=self.attendee,
+            purchase_id=own_purchase.pk,
+        )
+        other_purchase = create_purchase(
+            attendee=self.other_attendee,
+            event_id=self.published_event.pk,
+            quantity=1,
+        )
+        process_simulated_payment(
+            attendee=self.other_attendee,
+            purchase_id=other_purchase.pk,
+        )
+
+        checked_in_ticket = Ticket.objects.filter(purchase=own_purchase).first()
+        CheckIn.objects.create(
+            ticket=checked_in_ticket,
+            checked_in_by=self.door_staff,
+        )
+
+        self._authenticate(self.attendee)
+        response = self.client.get(self.my_tickets_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 2)
+
+        returned_codes = {item["code"] for item in response.data}
+        expected_codes = {
+            str(t.code) for t in Ticket.objects.filter(attendee=self.attendee)
+        }
+        self.assertEqual(returned_codes, expected_codes)
+
+        by_code = {item["code"]: item for item in response.data}
+        first_item = by_code[str(checked_in_ticket.code)]
+        self.assertEqual(uuid.UUID(first_item["code"]), checked_in_ticket.code)
+        self.assertEqual(first_item["event_title"], self.published_event.title)
+        self.assertEqual(first_item["event_slug"], self.published_event.slug)
+        self.assertEqual(first_item["venue_name"], self.published_event.venue_name)
+        self.assertEqual(
+            first_item["venue_address"],
+            self.published_event.venue_address,
+        )
+        self.assertIn("starts_at", first_item)
+        self.assertIn("ends_at", first_item)
+        self.assertIn("issued_at", first_item)
+        self.assertTrue(first_item["is_checked_in"])
+        self.assertIsNotNone(first_item["checked_in_at"])
+
+        other_own = [
+            item
+            for item in response.data
+            if item["code"] != str(checked_in_ticket.code)
+        ][0]
+        self.assertFalse(other_own["is_checked_in"])
+        self.assertIsNone(other_own["checked_in_at"])

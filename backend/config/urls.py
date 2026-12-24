@@ -22,4 +22,5 @@ urlpatterns = [
     path('api/auth/', include('apps.accounts.urls')),
     path('api/events/', include('apps.events.urls')),
     path('api/checkins/', include('apps.checkins.urls')),
+    path('api/', include('apps.tickets.urls')),
 ]
