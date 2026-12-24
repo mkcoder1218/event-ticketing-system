@@ -1,16 +1,30 @@
+import threading
+import uuid
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError, transaction
+from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import IntegrityError, connection, transaction
 from django.db.models import ProtectedError
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
+from django.urls import reverse
 from django.utils import timezone
+from rest_framework import status
+from rest_framework.test import APITestCase
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.events.models import Event
 from apps.tickets.models import Purchase, Ticket
 
 from .models import CheckIn
+from .services.checkin_service import (
+    TicketAlreadyCheckedInError,
+    TicketNotFoundError,
+    check_in_ticket,
+)
 
 User = get_user_model()
 
@@ -97,3 +111,363 @@ class CheckInModelTests(TestCase):
 
         with self.assertRaises(ProtectedError):
             self.door_staff.delete()
+
+
+class CheckInServiceTests(TestCase):
+    def setUp(self):
+        self.organizer = User.objects.create_user(
+            username="svc_ci_organizer",
+            email="svc_ci_organizer@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ORGANIZER,
+        )
+        self.attendee = User.objects.create_user(
+            username="svc_ci_attendee",
+            email="svc_ci_attendee@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ATTENDEE,
+        )
+        self.door_staff = User.objects.create_user(
+            username="svc_ci_doorstaff",
+            email="svc_ci_doorstaff@example.com",
+            password="StrongPassword123!",
+            role=User.Role.DOOR_STAFF,
+        )
+        now = timezone.now()
+        self.event = Event.objects.create(
+            organizer=self.organizer,
+            title="Service CheckIn Summit",
+            slug="service-checkin-summit",
+            description="Summit event.",
+            venue_name="Skylight Hotel",
+            venue_address="Addis Ababa, Ethiopia",
+            starts_at=now + timedelta(days=5),
+            ends_at=now + timedelta(days=5, hours=4),
+            ticket_price=Decimal("100.00"),
+            ticket_quantity=100,
+            status=Event.Status.PUBLISHED,
+            published_at=now,
+        )
+        self.purchase = Purchase.objects.create(
+            attendee=self.attendee,
+            event=self.event,
+            quantity=1,
+            unit_price=self.event.ticket_price,
+            status=Purchase.Status.SUCCEEDED,
+        )
+        self.ticket = Ticket.objects.create(
+            purchase=self.purchase,
+            event=self.event,
+            attendee=self.attendee,
+        )
+
+    def test_door_staff_can_check_in_ticket(self):
+        checkin = check_in_ticket(
+            staff=self.door_staff,
+            ticket_code=self.ticket.code,
+        )
+
+        self.assertEqual(checkin.ticket, self.ticket)
+        self.assertEqual(checkin.checked_in_by, self.door_staff)
+        self.assertIsNotNone(checkin.checked_in_at)
+
+    def test_non_door_staff_rejected_with_permission_denied(self):
+        for user in (AnonymousUser(), self.attendee, self.organizer):
+            with self.assertRaises(PermissionDenied):
+                check_in_ticket(
+                    staff=user,
+                    ticket_code=self.ticket.code,
+                )
+
+    def test_invalid_uuid_rejected(self):
+        with self.assertRaises(ValidationError):
+            check_in_ticket(
+                staff=self.door_staff,
+                ticket_code="not-a-uuid",
+            )
+
+    def test_nonexistent_ticket_raises_not_found(self):
+        with self.assertRaises(TicketNotFoundError):
+            check_in_ticket(
+                staff=self.door_staff,
+                ticket_code=uuid.uuid4(),
+            )
+
+    def test_already_checked_in_ticket_raises_error(self):
+        check_in_ticket(
+            staff=self.door_staff,
+            ticket_code=self.ticket.code,
+        )
+
+        with self.assertRaises(TicketAlreadyCheckedInError):
+            check_in_ticket(
+                staff=self.door_staff,
+                ticket_code=self.ticket.code,
+            )
+
+    def test_unrelated_integrity_error_propagates_and_rolls_back(self):
+        with patch(
+            "apps.checkins.services.checkin_service.CheckIn.objects.create",
+            side_effect=IntegrityError("Simulated unrelated DB integrity error"),
+        ):
+            with self.assertRaises(IntegrityError):
+                check_in_ticket(
+                    staff=self.door_staff,
+                    ticket_code=self.ticket.code,
+                )
+
+        self.assertEqual(CheckIn.objects.filter(ticket=self.ticket).count(), 0)
+
+
+class CheckInAPITests(APITestCase):
+    def setUp(self):
+        self.organizer = User.objects.create_user(
+            username="api_ci_organizer",
+            email="api_ci_organizer@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ORGANIZER,
+        )
+        self.attendee = User.objects.create_user(
+            username="api_ci_attendee",
+            email="api_ci_attendee@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ATTENDEE,
+        )
+        self.door_staff = User.objects.create_user(
+            username="api_ci_doorstaff",
+            email="api_ci_doorstaff@example.com",
+            password="StrongPassword123!",
+            role=User.Role.DOOR_STAFF,
+        )
+        now = timezone.now()
+        self.event = Event.objects.create(
+            organizer=self.organizer,
+            title="API CheckIn Summit",
+            slug="api-checkin-summit",
+            description="Summit event.",
+            venue_name="Skylight Hotel",
+            venue_address="Addis Ababa, Ethiopia",
+            starts_at=now + timedelta(days=5),
+            ends_at=now + timedelta(days=5, hours=4),
+            ticket_price=Decimal("100.00"),
+            ticket_quantity=100,
+            status=Event.Status.PUBLISHED,
+            published_at=now,
+        )
+        self.purchase = Purchase.objects.create(
+            attendee=self.attendee,
+            event=self.event,
+            quantity=1,
+            unit_price=self.event.ticket_price,
+            status=Purchase.Status.SUCCEEDED,
+        )
+        self.ticket = Ticket.objects.create(
+            purchase=self.purchase,
+            event=self.event,
+            attendee=self.attendee,
+        )
+        self.url = reverse("checkins:checkin-create")
+
+    def _authenticate(self, user):
+        if user is None:
+            self.client.credentials()
+            return
+        token = str(RefreshToken.for_user(user).access_token)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+
+    def test_anonymous_request_is_rejected(self):
+        response = self.client.post(
+            self.url,
+            data={"ticket_code": str(self.ticket.code)},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_attendee_is_denied(self):
+        self._authenticate(self.attendee)
+        response = self.client.post(
+            self.url,
+            data={"ticket_code": str(self.ticket.code)},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_organizer_is_denied(self):
+        self._authenticate(self.organizer)
+        response = self.client.post(
+            self.url,
+            data={"ticket_code": str(self.ticket.code)},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_door_staff_can_check_in_ticket(self):
+        self._authenticate(self.door_staff)
+        response = self.client.post(
+            self.url,
+            data={
+                "ticket_code": str(self.ticket.code),
+                "checked_in_by": self.attendee.id,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["decision"], "admitted")
+        self.assertEqual(response.data["ticket_code"], str(self.ticket.code))
+        self.assertEqual(response.data["event"]["slug"], self.event.slug)
+        self.assertIn("checked_in_at", response.data)
+        self.assertIn("message", response.data)
+
+        checkin = CheckIn.objects.get(ticket=self.ticket)
+        self.assertEqual(checkin.checked_in_by, self.door_staff)
+
+    def test_missing_or_malformed_uuid_returns_400(self):
+        self._authenticate(self.door_staff)
+
+        missing_resp = self.client.post(self.url, data={}, format="json")
+        self.assertEqual(missing_resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+        malformed_resp = self.client.post(
+            self.url,
+            data={"ticket_code": "invalid-uuid"},
+            format="json",
+        )
+        self.assertEqual(malformed_resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_nonexistent_ticket_returns_404_refused(self):
+        self._authenticate(self.door_staff)
+        response = self.client.post(
+            self.url,
+            data={"ticket_code": str(uuid.uuid4())},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(response.data["decision"], "refused")
+        self.assertIn("reason", response.data)
+
+    def test_already_checked_in_ticket_returns_409_refused(self):
+        self._authenticate(self.door_staff)
+        first_resp = self.client.post(
+            self.url,
+            data={"ticket_code": str(self.ticket.code)},
+            format="json",
+        )
+        self.assertEqual(first_resp.status_code, status.HTTP_200_OK)
+
+        second_resp = self.client.post(
+            self.url,
+            data={"ticket_code": str(self.ticket.code)},
+            format="json",
+        )
+        self.assertEqual(second_resp.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(second_resp.data["decision"], "refused")
+        self.assertIn("reason", second_resp.data)
+
+
+class CheckInConcurrencyTests(TransactionTestCase):
+    def setUp(self):
+        self.organizer = User.objects.create_user(
+            username="conc_ci_organizer",
+            email="conc_ci_organizer@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ORGANIZER,
+        )
+        self.attendee = User.objects.create_user(
+            username="conc_ci_attendee",
+            email="conc_ci_attendee@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ATTENDEE,
+        )
+        self.staff1 = User.objects.create_user(
+            username="conc_ci_staff1",
+            email="conc_ci_staff1@example.com",
+            password="StrongPassword123!",
+            role=User.Role.DOOR_STAFF,
+        )
+        self.staff2 = User.objects.create_user(
+            username="conc_ci_staff2",
+            email="conc_ci_staff2@example.com",
+            password="StrongPassword123!",
+            role=User.Role.DOOR_STAFF,
+        )
+        now = timezone.now()
+        self.event = Event.objects.create(
+            organizer=self.organizer,
+            title="Concurrent CheckIn Event",
+            slug="concurrent-checkin-event",
+            description="Concurrency test event.",
+            venue_name="Addis Arena",
+            venue_address="Addis Ababa, Ethiopia",
+            starts_at=now + timedelta(days=5),
+            ends_at=now + timedelta(days=5, hours=4),
+            ticket_price=Decimal("100.00"),
+            ticket_quantity=10,
+            status=Event.Status.PUBLISHED,
+            published_at=now,
+        )
+        self.purchase = Purchase.objects.create(
+            attendee=self.attendee,
+            event=self.event,
+            quantity=1,
+            unit_price=self.event.ticket_price,
+            status=Purchase.Status.SUCCEEDED,
+        )
+        self.ticket = Ticket.objects.create(
+            purchase=self.purchase,
+            event=self.event,
+            attendee=self.attendee,
+        )
+
+    def test_simultaneous_scans_admit_only_once(self):
+        barrier = threading.Barrier(2)
+        admitted = []
+        refused = []
+        unexpected_errors = []
+        pids = []
+        lock = threading.Lock()
+
+        def worker(staff):
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT pg_backend_pid()")
+                    pid = cursor.fetchone()[0]
+                with lock:
+                    pids.append(pid)
+
+                barrier.wait(timeout=5)
+                checkin = check_in_ticket(
+                    staff=staff,
+                    ticket_code=self.ticket.code,
+                )
+                with lock:
+                    admitted.append(checkin.pk)
+            except TicketAlreadyCheckedInError as exc:
+                with lock:
+                    refused.append(exc)
+            except Exception as exc:  # pragma: no cover - diagnostic safety
+                with lock:
+                    unexpected_errors.append(exc)
+            finally:
+                connection.close()
+
+        t1 = threading.Thread(target=worker, args=(self.staff1,))
+        t2 = threading.Thread(target=worker, args=(self.staff2,))
+        t1.start()
+        t2.start()
+        t1.join(timeout=10)
+        t2.join(timeout=10)
+        self.assertFalse(t1.is_alive(), "First check-in thread did not finish.")
+        self.assertFalse(t2.is_alive(), "Second check-in thread did not finish.")
+
+        self.assertEqual(unexpected_errors, [])
+        self.assertEqual(len(pids), 2)
+        self.assertEqual(
+            len(set(pids)),
+            2,
+            "Workers must use separate PostgreSQL backend connections.",
+        )
+        self.assertEqual(len(admitted), 1)
+        self.assertEqual(len(refused), 1)
+        self.assertEqual(CheckIn.objects.filter(ticket=self.ticket).count(), 1)
