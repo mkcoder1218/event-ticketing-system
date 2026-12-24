@@ -3,7 +3,8 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.core.exceptions import ValidationError
+from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
 from django.test import TestCase
@@ -12,6 +13,7 @@ from django.utils import timezone
 from apps.events.models import Event
 
 from .models import PaymentAttempt, Purchase, Ticket
+from .services.purchase_service import create_purchase
 
 User = get_user_model()
 
@@ -249,3 +251,197 @@ class TicketModelsTests(TestCase):
         with self.assertRaises(ValidationError) as ctx:
             ticket.full_clean()
         self.assertIn("attendee", ctx.exception.message_dict)
+
+
+class PurchaseServiceTests(TestCase):
+    def setUp(self):
+        self.organizer = User.objects.create_user(
+            username="svc_organizer",
+            email="svc_organizer@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ORGANIZER,
+        )
+        self.attendee = User.objects.create_user(
+            username="svc_attendee",
+            email="svc_attendee@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ATTENDEE,
+        )
+        self.door_staff = User.objects.create_user(
+            username="svc_doorstaff",
+            email="svc_doorstaff@example.com",
+            password="StrongPassword123!",
+            role=User.Role.DOOR_STAFF,
+        )
+        now = timezone.now()
+        self.published_event = Event.objects.create(
+            organizer=self.organizer,
+            title="Published Concert",
+            slug="published-concert",
+            description="Live music concert.",
+            venue_name="Addis Arena",
+            venue_address="Addis Ababa, Ethiopia",
+            starts_at=now + timedelta(days=10),
+            ends_at=now + timedelta(days=10, hours=4),
+            ticket_price=Decimal("350.00"),
+            ticket_quantity=5,
+            status=Event.Status.PUBLISHED,
+            published_at=now,
+        )
+        self.draft_event = Event.objects.create(
+            organizer=self.organizer,
+            title="Draft Concert",
+            slug="draft-concert",
+            description="Upcoming concert.",
+            venue_name="Addis Arena",
+            venue_address="Addis Ababa, Ethiopia",
+            starts_at=now + timedelta(days=12),
+            ends_at=now + timedelta(days=12, hours=4),
+            ticket_price=Decimal("200.00"),
+            ticket_quantity=10,
+            status=Event.Status.DRAFT,
+        )
+        self.cancelled_event = Event.objects.create(
+            organizer=self.organizer,
+            title="Cancelled Concert",
+            slug="cancelled-concert",
+            description="Cancelled concert.",
+            venue_name="Addis Arena",
+            venue_address="Addis Ababa, Ethiopia",
+            starts_at=now + timedelta(days=14),
+            ends_at=now + timedelta(days=14, hours=4),
+            ticket_price=Decimal("200.00"),
+            ticket_quantity=10,
+            status=Event.Status.CANCELLED,
+        )
+
+    def _issue_tickets(self, event, count):
+        succeeded_purchase = Purchase.objects.create(
+            attendee=self.attendee,
+            event=event,
+            quantity=count,
+            unit_price=event.ticket_price,
+            status=Purchase.Status.SUCCEEDED,
+        )
+        for _ in range(count):
+            Ticket.objects.create(
+                purchase=succeeded_purchase,
+                event=event,
+                attendee=self.attendee,
+            )
+
+    def test_create_purchase_succeeds_with_server_price_and_no_tickets(self):
+        purchase = create_purchase(
+            attendee=self.attendee,
+            event_id=self.published_event.pk,
+            quantity=2,
+        )
+
+        self.assertEqual(purchase.attendee, self.attendee)
+        self.assertEqual(purchase.event, self.published_event)
+        self.assertEqual(purchase.quantity, 2)
+        self.assertEqual(purchase.unit_price, Decimal("350.00"))
+        self.assertEqual(purchase.total_amount, Decimal("700.00"))
+        self.assertEqual(purchase.status, Purchase.Status.PENDING)
+        self.assertEqual(Ticket.objects.filter(purchase=purchase).count(), 0)
+
+    def test_create_purchase_rejects_non_attendee_users(self):
+        for user in (self.organizer, self.door_staff):
+            with self.assertRaises(PermissionDenied):
+                create_purchase(
+                    attendee=user,
+                    event_id=self.published_event.pk,
+                    quantity=1,
+                )
+
+    def test_create_purchase_rejects_unpublished_event(self):
+        with self.assertRaises(ValidationError):
+            create_purchase(
+                attendee=self.attendee,
+                event_id=self.draft_event.pk,
+                quantity=1,
+            )
+
+    def test_create_purchase_rejects_cancelled_event(self):
+        with self.assertRaises(ValidationError):
+            create_purchase(
+                attendee=self.attendee,
+                event_id=self.cancelled_event.pk,
+                quantity=1,
+            )
+
+    def test_create_purchase_rejects_zero_negative_and_invalid_quantities(self):
+        for bad_quantity in (0, -1, -5, True, "2"):
+            with self.assertRaises(ValidationError):
+                create_purchase(
+                    attendee=self.attendee,
+                    event_id=self.published_event.pk,
+                    quantity=bad_quantity,
+                )
+
+    def test_create_purchase_rejects_exceeding_available_capacity(self):
+        self._issue_tickets(self.published_event, 3)
+
+        with self.assertRaises(ValidationError):
+            create_purchase(
+                attendee=self.attendee,
+                event_id=self.published_event.pk,
+                quantity=3,
+            )
+
+        purchase = create_purchase(
+            attendee=self.attendee,
+            event_id=self.published_event.pk,
+            quantity=2,
+        )
+        self.assertEqual(purchase.quantity, 2)
+
+    def test_create_purchase_rejects_when_sold_out(self):
+        self._issue_tickets(self.published_event, 5)
+
+        with self.assertRaises(ValidationError):
+            create_purchase(
+                attendee=self.attendee,
+                event_id=self.published_event.pk,
+                quantity=1,
+            )
+
+    def test_pending_purchases_do_not_reserve_inventory(self):
+        first = create_purchase(
+            attendee=self.attendee,
+            event_id=self.published_event.pk,
+            quantity=4,
+        )
+        second = create_purchase(
+            attendee=self.attendee,
+            event_id=self.published_event.pk,
+            quantity=4,
+        )
+
+        self.assertEqual(first.status, Purchase.Status.PENDING)
+        self.assertEqual(second.status, Purchase.Status.PENDING)
+        self.assertEqual(Ticket.objects.filter(event=self.published_event).count(), 0)
+
+    def test_create_purchase_rejects_unauthenticated_user(self):
+        with self.assertRaises(PermissionDenied):
+            create_purchase(
+                attendee=AnonymousUser(),
+                event_id=self.published_event.pk,
+                quantity=1,
+            )
+
+    def test_create_purchase_rejects_nonexistent_event(self):
+        with self.assertRaises(ValidationError):
+            create_purchase(
+                attendee=self.attendee,
+                event_id=999999,
+                quantity=1,
+            )
+
+    def test_create_purchase_rejects_fractional_quantity(self):
+        with self.assertRaises(ValidationError):
+            create_purchase(
+                attendee=self.attendee,
+                event_id=self.published_event.pk,
+                quantity=1.5,
+            )
