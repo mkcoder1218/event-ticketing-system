@@ -5,6 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
+from rest_framework_simplejwt.tokens import RefreshToken
 
 User = get_user_model()
 
@@ -213,3 +214,69 @@ class AuthAPITests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+class CurrentUserAPITests(APITestCase):
+    def setUp(self):
+        self.me_url = reverse("accounts:me")
+        self.attendee = User.objects.create_user(
+            username="me_attendee",
+            email="me_attendee@example.com",
+            first_name="Abebe",
+            last_name="Kebede",
+            password="StrongPassword123!",
+            role=User.Role.ATTENDEE,
+        )
+        self.organizer = User.objects.create_user(
+            username="me_organizer",
+            email="me_organizer@example.com",
+            first_name="Sara",
+            last_name="Tadesse",
+            password="StrongPassword123!",
+            role=User.Role.ORGANIZER,
+        )
+        self.door_staff = User.objects.create_user(
+            username="me_doorstaff",
+            email="me_doorstaff@example.com",
+            first_name="Dawit",
+            last_name="Mekonnen",
+            password="StrongPassword123!",
+            role=User.Role.DOOR_STAFF,
+        )
+
+    def _authenticate(self, user):
+        token = str(RefreshToken.for_user(user).access_token)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+
+    def test_anonymous_request_returns_401(self):
+        response = self.client.get(self.me_url)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_authenticated_roles_receive_own_profile_without_sensitive_fields(
+        self,
+    ):
+        expected_keys = {
+            "id",
+            "username",
+            "email",
+            "first_name",
+            "last_name",
+            "role",
+        }
+        for user, expected_role in (
+            (self.attendee, User.Role.ATTENDEE),
+            (self.organizer, User.Role.ORGANIZER),
+            (self.door_staff, User.Role.DOOR_STAFF),
+        ):
+            self._authenticate(user)
+            response = self.client.get(self.me_url)
+
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            self.assertEqual(set(response.data.keys()), expected_keys)
+            self.assertEqual(response.data["id"], user.id)
+            self.assertEqual(response.data["username"], user.username)
+            self.assertEqual(response.data["email"], user.email)
+            self.assertEqual(response.data["first_name"], user.first_name)
+            self.assertEqual(response.data["last_name"], user.last_name)
+            self.assertEqual(response.data["role"], expected_role)
+            self.assertNotIn("password", response.data)
