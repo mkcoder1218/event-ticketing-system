@@ -1,0 +1,117 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
+from rest_framework import serializers
+
+from apps.events.models import Event
+from apps.events.services.event_service import create_event, update_event
+
+
+def _validate_non_blank(value: str, field_label: str) -> str:
+    stripped = value.strip()
+    if not stripped:
+        raise serializers.ValidationError(f"{field_label} cannot be blank.")
+    return stripped
+
+
+class EventSerializer(serializers.ModelSerializer):
+    organizer_username = serializers.CharField(
+        source="organizer.username",
+        read_only=True,
+    )
+
+    class Meta:
+        model = Event
+        fields = [
+            "id",
+            "organizer",
+            "organizer_username",
+            "title",
+            "slug",
+            "description",
+            "venue_name",
+            "venue_address",
+            "starts_at",
+            "ends_at",
+            "ticket_price",
+            "currency",
+            "ticket_quantity",
+            "status",
+            "published_at",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "id",
+            "organizer",
+            "organizer_username",
+            "status",
+            "published_at",
+            "created_at",
+            "updated_at",
+        ]
+
+    def validate_title(self, value: str) -> str:
+        return _validate_non_blank(value, "Title")
+
+    def validate_description(self, value: str) -> str:
+        return _validate_non_blank(value, "Description")
+
+    def validate_venue_name(self, value: str) -> str:
+        return _validate_non_blank(value, "Venue name")
+
+    def validate_venue_address(self, value: str) -> str:
+        return _validate_non_blank(value, "Venue address")
+
+    def validate_currency(self, value: str) -> str:
+        normalized = value.strip().upper()
+        if len(normalized) != 3 or not normalized.isalpha():
+            raise serializers.ValidationError(
+                "Currency must be a 3-letter alphabetic code."
+            )
+        return normalized
+
+    def validate_ticket_price(self, value):
+        if value < 0:
+            raise serializers.ValidationError("Ticket price cannot be negative.")
+        return value
+
+    def validate_ticket_quantity(self, value: int) -> int:
+        if value <= 0:
+            raise serializers.ValidationError(
+                "Ticket quantity must be greater than zero."
+            )
+        return value
+
+    def validate(self, attrs):
+        starts_at = attrs.get(
+            "starts_at",
+            getattr(self.instance, "starts_at", None),
+        )
+        ends_at = attrs.get(
+            "ends_at",
+            getattr(self.instance, "ends_at", None),
+        )
+
+        if starts_at is not None and ends_at is not None and ends_at <= starts_at:
+            raise serializers.ValidationError(
+                {"ends_at": "End date must be later than start date."}
+            )
+
+        return attrs
+
+    def create(self, validated_data):
+        request = self.context["request"]
+        return create_event(
+            organizer=request.user,
+            validated_data=validated_data,
+        )
+
+    def update(self, instance, validated_data):
+        try:
+            return update_event(
+                event=instance,
+                validated_data=validated_data,
+            )
+        except DjangoValidationError as exc:
+            if hasattr(exc, "message_dict"):
+                raise serializers.ValidationError(exc.message_dict) from exc
+            raise serializers.ValidationError(exc.messages) from exc
