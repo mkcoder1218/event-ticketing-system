@@ -1,18 +1,21 @@
+import threading
 import uuid
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models import ProtectedError
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 
 from apps.events.models import Event
 
 from .models import PaymentAttempt, Purchase, Ticket
+from .services.payment_service import process_simulated_payment
 from .services.purchase_service import create_purchase
 
 User = get_user_model()
@@ -445,3 +448,350 @@ class PurchaseServiceTests(TestCase):
                 event_id=self.published_event.pk,
                 quantity=1.5,
             )
+
+
+class PaymentServiceTests(TestCase):
+    def setUp(self):
+        self.organizer = User.objects.create_user(
+            username="pay_organizer",
+            email="pay_organizer@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ORGANIZER,
+        )
+        self.attendee = User.objects.create_user(
+            username="pay_attendee",
+            email="pay_attendee@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ATTENDEE,
+        )
+        self.other_attendee = User.objects.create_user(
+            username="pay_other_attendee",
+            email="pay_other_attendee@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ATTENDEE,
+        )
+        self.door_staff = User.objects.create_user(
+            username="pay_doorstaff",
+            email="pay_doorstaff@example.com",
+            password="StrongPassword123!",
+            role=User.Role.DOOR_STAFF,
+        )
+        now = timezone.now()
+        self.event = Event.objects.create(
+            organizer=self.organizer,
+            title="Payment Test Event",
+            slug="payment-test-event",
+            description="Event for payment tests.",
+            venue_name="Addis Arena",
+            venue_address="Addis Ababa, Ethiopia",
+            starts_at=now + timedelta(days=10),
+            ends_at=now + timedelta(days=10, hours=4),
+            ticket_price=Decimal("400.00"),
+            ticket_quantity=5,
+            status=Event.Status.PUBLISHED,
+            published_at=now,
+        )
+
+    def test_simulated_payment_succeeds_and_issues_tickets_atomically(self):
+        purchase = create_purchase(
+            attendee=self.attendee,
+            event_id=self.event.pk,
+            quantity=3,
+        )
+
+        attempt = process_simulated_payment(
+            attendee=self.attendee,
+            purchase_id=purchase.pk,
+        )
+
+        purchase.refresh_from_db()
+        self.assertEqual(attempt.purchase, purchase)
+        self.assertEqual(attempt.provider, "simulated")
+        self.assertEqual(attempt.status, PaymentAttempt.Status.SUCCEEDED)
+        self.assertIsNotNone(attempt.completed_at)
+        self.assertTrue(attempt.transaction_reference.startswith("sim-"))
+
+        self.assertEqual(purchase.status, Purchase.Status.SUCCEEDED)
+        self.assertEqual(purchase.total_amount, Decimal("1200.00"))
+
+        tickets = list(Ticket.objects.filter(purchase=purchase))
+        self.assertEqual(len(tickets), 3)
+        codes = {ticket.code for ticket in tickets}
+        self.assertEqual(len(codes), 3)
+        for ticket in tickets:
+            self.assertEqual(ticket.event, self.event)
+            self.assertEqual(ticket.attendee, self.attendee)
+            self.assertIsNotNone(ticket.issued_at)
+
+    def test_simulated_payment_failure_marks_purchase_failed_with_no_tickets(self):
+        purchase = create_purchase(
+            attendee=self.attendee,
+            event_id=self.event.pk,
+            quantity=2,
+        )
+
+        attempt = process_simulated_payment(
+            attendee=self.attendee,
+            purchase_id=purchase.pk,
+            outcome=PaymentAttempt.Status.FAILED,
+            transaction_reference="sim-failed-001",
+        )
+
+        purchase.refresh_from_db()
+        self.assertEqual(attempt.status, PaymentAttempt.Status.FAILED)
+        self.assertEqual(attempt.transaction_reference, "sim-failed-001")
+        self.assertIsNotNone(attempt.completed_at)
+        self.assertEqual(purchase.status, Purchase.Status.FAILED)
+        self.assertEqual(Ticket.objects.filter(purchase=purchase).count(), 0)
+
+    def test_payment_rejects_non_attendee_and_unauthenticated_users(self):
+        purchase = create_purchase(
+            attendee=self.attendee,
+            event_id=self.event.pk,
+            quantity=1,
+        )
+
+        for user in (AnonymousUser(), self.organizer, self.door_staff):
+            with self.assertRaises(PermissionDenied):
+                process_simulated_payment(
+                    attendee=user,
+                    purchase_id=purchase.pk,
+                )
+
+    def test_payment_rejects_another_attendees_purchase(self):
+        purchase = create_purchase(
+            attendee=self.attendee,
+            event_id=self.event.pk,
+            quantity=1,
+        )
+
+        with self.assertRaises(PermissionDenied):
+            process_simulated_payment(
+                attendee=self.other_attendee,
+                purchase_id=purchase.pk,
+            )
+
+    def test_payment_rejects_non_pending_or_missing_purchase(self):
+        purchase = create_purchase(
+            attendee=self.attendee,
+            event_id=self.event.pk,
+            quantity=1,
+        )
+        process_simulated_payment(
+            attendee=self.attendee,
+            purchase_id=purchase.pk,
+        )
+
+        with self.assertRaises(ValidationError):
+            process_simulated_payment(
+                attendee=self.attendee,
+                purchase_id=purchase.pk,
+            )
+
+        with self.assertRaises(ValidationError):
+            process_simulated_payment(
+                attendee=self.attendee,
+                purchase_id=999999,
+            )
+
+    def test_payment_rejects_invalid_outcome_and_duplicate_reference(self):
+        purchase = create_purchase(
+            attendee=self.attendee,
+            event_id=self.event.pk,
+            quantity=1,
+        )
+        process_simulated_payment(
+            attendee=self.attendee,
+            purchase_id=purchase.pk,
+            transaction_reference="dup-ref-1",
+        )
+
+        second_purchase = create_purchase(
+            attendee=self.attendee,
+            event_id=self.event.pk,
+            quantity=1,
+        )
+        with self.assertRaises(ValidationError):
+            process_simulated_payment(
+                attendee=self.attendee,
+                purchase_id=second_purchase.pk,
+                outcome="pending",
+            )
+
+        with self.assertRaises(ValidationError):
+            process_simulated_payment(
+                attendee=self.attendee,
+                purchase_id=second_purchase.pk,
+                transaction_reference="dup-ref-1",
+            )
+
+    def test_payment_enforces_capacity_when_multiple_pending_purchases_exist(self):
+        first = create_purchase(
+            attendee=self.attendee,
+            event_id=self.event.pk,
+            quantity=4,
+        )
+        second = create_purchase(
+            attendee=self.other_attendee,
+            event_id=self.event.pk,
+            quantity=4,
+        )
+
+        process_simulated_payment(
+            attendee=self.attendee,
+            purchase_id=first.pk,
+        )
+
+        with self.assertRaises(ValidationError):
+            process_simulated_payment(
+                attendee=self.other_attendee,
+                purchase_id=second.pk,
+            )
+
+        second.refresh_from_db()
+        self.assertEqual(second.status, Purchase.Status.PENDING)
+        self.assertEqual(Ticket.objects.filter(event=self.event).count(), 4)
+        self.assertEqual(Ticket.objects.filter(purchase=second).count(), 0)
+        self.assertEqual(second.payment_attempts.count(), 0)
+
+    def test_payment_rejects_if_event_becomes_cancelled(self):
+        purchase = create_purchase(
+            attendee=self.attendee,
+            event_id=self.event.pk,
+            quantity=1,
+        )
+        self.event.status = Event.Status.CANCELLED
+        self.event.save(update_fields=["status"])
+
+        with self.assertRaises(ValidationError):
+            process_simulated_payment(
+                attendee=self.attendee,
+                purchase_id=purchase.pk,
+            )
+
+        purchase.refresh_from_db()
+        self.assertEqual(purchase.status, Purchase.Status.PENDING)
+        self.assertEqual(Ticket.objects.filter(purchase=purchase).count(), 0)
+
+    def test_payment_rolls_back_if_ticket_issuance_fails(self):
+        purchase = create_purchase(
+            attendee=self.attendee,
+            event_id=self.event.pk,
+            quantity=2,
+        )
+
+        with patch(
+            "apps.tickets.services.payment_service.Ticket.objects.bulk_create",
+            side_effect=RuntimeError("Simulated issuance failure"),
+        ):
+            with self.assertRaises(RuntimeError):
+                process_simulated_payment(
+                    attendee=self.attendee,
+                    purchase_id=purchase.pk,
+                )
+
+        purchase.refresh_from_db()
+        self.assertEqual(purchase.status, Purchase.Status.PENDING)
+        self.assertEqual(PaymentAttempt.objects.filter(purchase=purchase).count(), 0)
+        self.assertEqual(Ticket.objects.filter(purchase=purchase).count(), 0)
+
+
+class PaymentConcurrencyTests(TransactionTestCase):
+    def setUp(self):
+        self.organizer = User.objects.create_user(
+            username="conc_organizer",
+            email="conc_organizer@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ORGANIZER,
+        )
+        self.attendee1 = User.objects.create_user(
+            username="conc_attendee1",
+            email="conc_attendee1@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ATTENDEE,
+        )
+        self.attendee2 = User.objects.create_user(
+            username="conc_attendee2",
+            email="conc_attendee2@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ATTENDEE,
+        )
+        now = timezone.now()
+        self.event = Event.objects.create(
+            organizer=self.organizer,
+            title="Concurrent Payment Event",
+            slug="concurrent-payment-event",
+            description="Event for concurrency test.",
+            venue_name="Addis Arena",
+            venue_address="Addis Ababa, Ethiopia",
+            starts_at=now + timedelta(days=10),
+            ends_at=now + timedelta(days=10, hours=4),
+            ticket_price=Decimal("300.00"),
+            ticket_quantity=5,
+            status=Event.Status.PUBLISHED,
+            published_at=now,
+        )
+        self.purchase1 = create_purchase(
+            attendee=self.attendee1,
+            event_id=self.event.pk,
+            quantity=4,
+        )
+        self.purchase2 = create_purchase(
+            attendee=self.attendee2,
+            event_id=self.event.pk,
+            quantity=4,
+        )
+
+    def test_concurrent_payments_for_remaining_inventory_serialize_correctly(self):
+        barrier = threading.Barrier(2)
+        successes = []
+        validation_errors = []
+        unexpected_errors = []
+        lock = threading.Lock()
+
+        def worker(attendee, purchase_id):
+            try:
+                barrier.wait(timeout=5)
+                attempt = process_simulated_payment(
+                    attendee=attendee,
+                    purchase_id=purchase_id,
+                )
+                with lock:
+                    successes.append(attempt.pk)
+            except ValidationError as exc:
+                with lock:
+                    validation_errors.append(exc)
+            except Exception as exc:  # pragma: no cover - diagnostic safety
+                with lock:
+                    unexpected_errors.append(exc)
+            finally:
+                connection.close()
+
+        t1 = threading.Thread(
+            target=worker,
+            args=(self.attendee1, self.purchase1.pk),
+        )
+        t2 = threading.Thread(
+            target=worker,
+            args=(self.attendee2, self.purchase2.pk),
+        )
+        t1.start()
+        t2.start()
+        t1.join(timeout=10)
+        t2.join(timeout=10)
+        self.assertFalse(t1.is_alive(), "First payment thread did not finish.")
+        self.assertFalse(t2.is_alive(), "Second payment thread did not finish.")
+
+        self.assertEqual(unexpected_errors, [])
+        self.assertEqual(len(successes), 1)
+        self.assertEqual(len(validation_errors), 1)
+        self.assertEqual(Ticket.objects.filter(event=self.event).count(), 4)
+        self.assertEqual(
+            Purchase.objects.filter(status=Purchase.Status.SUCCEEDED).count(),
+            1,
+        )
+        self.assertEqual(
+            Purchase.objects.filter(status=Purchase.Status.PENDING).count(),
+            1,
+        )
+        self.assertEqual(PaymentAttempt.objects.count(), 1)
