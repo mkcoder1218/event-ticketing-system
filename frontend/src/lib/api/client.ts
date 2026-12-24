@@ -9,11 +9,18 @@ const DEFAULT_API_BASE_URL = 'http://localhost:8000/api';
 export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL?.trim() || DEFAULT_API_BASE_URL;
 
+const AUTH_NO_REFRESH_PATHS = [
+  '/auth/login/',
+  '/auth/register/',
+  '/auth/token/refresh/',
+];
+
 interface RetryableRequestConfig extends InternalAxiosRequestConfig {
   _retry?: boolean;
 }
 
 let refreshHandler: TokenRefreshHandler | null = null;
+let unauthorizedHandler: (() => void) | null = null;
 let pendingRefresh: Promise<string | null> | null = null;
 
 /**
@@ -23,6 +30,22 @@ export function registerTokenRefreshHandler(
   handler: TokenRefreshHandler | null,
 ): void {
   refreshHandler = handler;
+}
+
+/**
+ * Extension point for notifying auth state when token refresh fails.
+ */
+export function registerUnauthorizedHandler(
+  handler: (() => void) | null,
+): void {
+  unauthorizedHandler = handler;
+}
+
+function shouldSkipRefresh(url: string | undefined): boolean {
+  if (!url) {
+    return false;
+  }
+  return AUTH_NO_REFRESH_PATHS.some((path) => url.includes(path));
 }
 
 export const apiClient = axios.create({
@@ -36,7 +59,7 @@ export const apiClient = axios.create({
 
 apiClient.interceptors.request.use((config) => {
   const accessToken = authTokenStore.getAccessToken();
-  if (accessToken) {
+  if (accessToken && !shouldSkipRefresh(config.url)) {
     config.headers.Authorization = `Bearer ${accessToken}`;
   }
   return config;
@@ -50,7 +73,12 @@ apiClient.interceptors.response.use(
         | RetryableRequestConfig
         | undefined;
 
-      if (originalRequest && !originalRequest._retry && refreshHandler) {
+      if (
+        originalRequest &&
+        !originalRequest._retry &&
+        !shouldSkipRefresh(originalRequest.url) &&
+        refreshHandler
+      ) {
         originalRequest._retry = true;
         try {
           if (!pendingRefresh) {
@@ -64,7 +92,12 @@ apiClient.interceptors.response.use(
             originalRequest.headers.Authorization = `Bearer ${nextAccessToken}`;
             return apiClient(originalRequest);
           }
+
+          authTokenStore.clearTokens();
+          unauthorizedHandler?.();
         } catch (refreshError) {
+          authTokenStore.clearTokens();
+          unauthorizedHandler?.();
           return Promise.reject(normalizeApiError(refreshError));
         }
       }
