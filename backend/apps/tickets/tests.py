@@ -1,3 +1,251 @@
-from django.test import TestCase
+import uuid
+from datetime import timedelta
+from decimal import Decimal
 
-# Create your tests here.
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
+from django.db.models import ProtectedError
+from django.test import TestCase
+from django.utils import timezone
+
+from apps.events.models import Event
+
+from .models import PaymentAttempt, Purchase, Ticket
+
+User = get_user_model()
+
+
+class TicketModelsTests(TestCase):
+    def setUp(self):
+        self.organizer = User.objects.create_user(
+            username="organizer",
+            email="organizer@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ORGANIZER,
+        )
+        self.attendee = User.objects.create_user(
+            username="attendee",
+            email="attendee@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ATTENDEE,
+        )
+        now = timezone.now()
+        self.event = Event.objects.create(
+            organizer=self.organizer,
+            title="Addis Tech Expo",
+            slug="addis-tech-expo",
+            description="Technology exhibition.",
+            venue_name="Millennium Hall",
+            venue_address="Addis Ababa, Ethiopia",
+            starts_at=now + timedelta(days=10),
+            ends_at=now + timedelta(days=10, hours=6),
+            ticket_price=Decimal("250.50"),
+            ticket_quantity=500,
+            status=Event.Status.PUBLISHED,
+            published_at=now,
+        )
+
+    def _create_purchase(self, **overrides):
+        data = {
+            "attendee": self.attendee,
+            "event": self.event,
+            "quantity": 3,
+            "unit_price": self.event.ticket_price,
+        }
+        data.update(overrides)
+        return Purchase.objects.create(**data)
+
+    def test_valid_purchase_calculates_total_on_server_and_defaults_to_pending(self):
+        purchase = self._create_purchase(total_amount=Decimal("1.00"))
+
+        self.assertEqual(purchase.status, Purchase.Status.PENDING)
+        self.assertEqual(purchase.total_amount, Decimal("751.50"))
+
+    def test_purchase_preserves_unit_price_when_event_price_changes(self):
+        purchase = self._create_purchase()
+        self.event.ticket_price = Decimal("999.00")
+        self.event.save(update_fields=["ticket_price"])
+
+        purchase.refresh_from_db()
+        self.assertEqual(purchase.unit_price, Decimal("250.50"))
+        self.assertEqual(purchase.total_amount, Decimal("751.50"))
+
+    def test_purchase_recalculates_total_when_quantity_is_updated(self):
+        purchase = self._create_purchase(quantity=2, unit_price=Decimal("125.25"))
+        self.assertEqual(purchase.total_amount, Decimal("250.50"))
+
+        purchase.quantity = 5
+        purchase.save(update_fields=["quantity"])
+        purchase.refresh_from_db()
+        self.assertEqual(purchase.total_amount, Decimal("626.25"))
+
+        purchase.quantity = 4
+        purchase.save()
+        purchase.refresh_from_db()
+        self.assertEqual(purchase.total_amount, Decimal("501.00"))
+
+    def test_stale_instance_status_update_does_not_overwrite_total_amount(self):
+        purchase = self._create_purchase(quantity=2, unit_price=Decimal("100.00"))
+        stale_purchase = Purchase.objects.get(pk=purchase.pk)
+
+        purchase.quantity = 5
+        purchase.save(update_fields=["quantity"])
+
+        stale_purchase.status = Purchase.Status.SUCCEEDED
+        stale_purchase.save(update_fields=["status"])
+
+        purchase.refresh_from_db()
+        self.assertEqual(purchase.status, Purchase.Status.SUCCEEDED)
+        self.assertEqual(purchase.quantity, 5)
+        self.assertEqual(purchase.total_amount, Decimal("500.00"))
+
+    def test_empty_update_fields_does_not_insert_or_update_purchase(self):
+        purchase = self._create_purchase(quantity=2)
+        original_total = purchase.total_amount
+
+        # An empty update must not persist changes to an existing instance.
+        purchase.quantity = 5
+        purchase.save(update_fields=[])
+
+        purchase.refresh_from_db()
+        self.assertEqual(purchase.quantity, 2)
+        self.assertEqual(purchase.total_amount, original_total)
+
+        # An empty update must not insert a new instance.
+        new_purchase = Purchase(
+            attendee=self.attendee,
+            event=self.event,
+            quantity=1,
+            unit_price=Decimal("100.00"),
+        )
+        new_purchase.save(update_fields=[])
+
+        self.assertIsNone(new_purchase.pk)
+        self.assertEqual(Purchase.objects.count(), 1)
+
+    def test_purchase_rejects_zero_quantity(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self._create_purchase(quantity=0)
+
+    def test_purchase_rejects_negative_unit_price(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self._create_purchase(unit_price=Decimal("-1.00"))
+
+    def test_purchase_rejects_negative_total_amount_constraint(self):
+        purchase = self._create_purchase()
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Purchase.objects.filter(pk=purchase.pk).update(
+                total_amount=Decimal("-0.01")
+            )
+
+    def test_payment_attempt_preserves_outcome_and_enforces_unique_reference(self):
+        purchase = self._create_purchase()
+        attempt1 = PaymentAttempt.objects.create(
+            purchase=purchase,
+            status=PaymentAttempt.Status.FAILED,
+            transaction_reference="tx-001",
+            completed_at=timezone.now(),
+        )
+        attempt2 = PaymentAttempt.objects.create(
+            purchase=purchase,
+            status=PaymentAttempt.Status.SUCCEEDED,
+            transaction_reference="tx-002",
+            completed_at=timezone.now(),
+        )
+
+        self.assertEqual(attempt1.provider, "simulated")
+        self.assertEqual(purchase.payment_attempts.count(), 2)
+        self.assertEqual(attempt1.status, PaymentAttempt.Status.FAILED)
+        self.assertEqual(attempt2.status, PaymentAttempt.Status.SUCCEEDED)
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            PaymentAttempt.objects.create(
+                purchase=purchase,
+                transaction_reference="tx-001",
+            )
+
+    def test_ticket_generates_unique_uuid_codes_and_protects_relationships(self):
+        purchase = self._create_purchase(status=Purchase.Status.SUCCEEDED)
+        ticket1 = Ticket.objects.create(
+            purchase=purchase,
+            event=self.event,
+            attendee=self.attendee,
+        )
+        ticket2 = Ticket.objects.create(
+            purchase=purchase,
+            event=self.event,
+            attendee=self.attendee,
+        )
+
+        self.assertIsInstance(ticket1.code, uuid.UUID)
+        self.assertNotEqual(ticket1.code, ticket2.code)
+        self.assertIsNotNone(ticket1.issued_at)
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Ticket.objects.create(
+                purchase=purchase,
+                event=self.event,
+                attendee=self.attendee,
+                code=ticket1.code,
+            )
+
+        with self.assertRaises(ProtectedError):
+            purchase.delete()
+
+    def test_ticket_validation_rejects_failed_or_pending_purchases(self):
+        failed_purchase = self._create_purchase(status=Purchase.Status.FAILED)
+        ticket = Ticket(
+            purchase=failed_purchase,
+            event=self.event,
+            attendee=self.attendee,
+        )
+
+        with self.assertRaises(ValidationError) as ctx:
+            ticket.full_clean()
+        self.assertIn("purchase", ctx.exception.message_dict)
+
+    def test_ticket_validation_rejects_mismatched_event(self):
+        now = timezone.now()
+        other_event = Event.objects.create(
+            organizer=self.organizer,
+            title="Other Event",
+            slug="other-event",
+            description="Another event.",
+            venue_name="Skylight Hotel",
+            venue_address="Addis Ababa, Ethiopia",
+            starts_at=now + timedelta(days=12),
+            ends_at=now + timedelta(days=12, hours=4),
+            ticket_price=Decimal("100.00"),
+            ticket_quantity=100,
+            status=Event.Status.PUBLISHED,
+            published_at=now,
+        )
+        succeeded_purchase = self._create_purchase(status=Purchase.Status.SUCCEEDED)
+        ticket = Ticket(
+            purchase=succeeded_purchase,
+            event=other_event,
+            attendee=self.attendee,
+        )
+
+        with self.assertRaises(ValidationError) as ctx:
+            ticket.full_clean()
+        self.assertIn("event", ctx.exception.message_dict)
+
+    def test_ticket_validation_rejects_mismatched_attendee(self):
+        other_attendee = User.objects.create_user(
+            username="other_attendee",
+            email="other_attendee@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ATTENDEE,
+        )
+        succeeded_purchase = self._create_purchase(status=Purchase.Status.SUCCEEDED)
+        ticket = Ticket(
+            purchase=succeeded_purchase,
+            event=self.event,
+            attendee=other_attendee,
+        )
+
+        with self.assertRaises(ValidationError) as ctx:
+            ticket.full_clean()
+        self.assertIn("attendee", ctx.exception.message_dict)
