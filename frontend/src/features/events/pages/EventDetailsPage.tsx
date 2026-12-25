@@ -3,12 +3,19 @@ import {
   ArrowLeft,
   Calendar,
   MapPin,
+  Minus,
+  Plus,
   RefreshCw,
   Ticket,
   Users,
 } from 'lucide-react';
-import { Link, useParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 
+import { Button } from '../../../components/ui/Button';
+import { Toast } from '../../../components/ui/Toast';
+import { useAuth } from '../../auth/hooks/useAuth';
+import { useCreatePurchase } from '../../purchases/hooks/usePurchases';
 import { useEventDetail } from '../hooks/useEventDetail';
 import {
   formatEventDate,
@@ -18,8 +25,75 @@ import {
 
 export function EventDetailsPage() {
   const { slug } = useParams<{ slug: string }>();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { user, isAuthenticated } = useAuth();
   const { data: event, isLoading, isError, error, refetch } =
     useEventDetail(slug);
+  const createPurchase = useCreatePurchase();
+
+  const [quantity, setQuantity] = useState<number>(1);
+  const [quantityError, setQuantityError] = useState<string | null>(null);
+  const [purchaseError, setPurchaseError] = useState<string | null>(null);
+
+  function updateQuantity(nextValue: number, maxCapacity: number) {
+    setPurchaseError(null);
+    if (!Number.isInteger(nextValue) || nextValue < 1) {
+      setQuantity(1);
+      setQuantityError('Quantity must be at least 1.');
+      return;
+    }
+    if (nextValue > maxCapacity) {
+      setQuantity(maxCapacity);
+      setQuantityError(`Quantity cannot exceed event capacity (${maxCapacity}).`);
+      return;
+    }
+    setQuantityError(null);
+    setQuantity(nextValue);
+  }
+
+  async function handleStartPurchase() {
+    if (!event) {
+      return;
+    }
+
+    setPurchaseError(null);
+
+    if (!isAuthenticated || !user) {
+      navigate('/login', { state: { from: location } });
+      return;
+    }
+
+    if (user.role !== 'attendee') {
+      setPurchaseError(
+        'Only attendee accounts can purchase tickets. Sign in with an attendee account to continue.',
+      );
+      return;
+    }
+
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > event.ticket_quantity) {
+      setQuantityError(
+        `Enter a whole number between 1 and ${event.ticket_quantity}.`,
+      );
+      return;
+    }
+
+    try {
+      const purchase = await createPurchase.mutateAsync({
+        event_id: event.id,
+        quantity,
+      });
+      navigate('/attendee/checkout', { state: { purchase } });
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Unable to create purchase. Please try again.';
+      setPurchaseError(message);
+    }
+  }
+
+  const isPublished = event?.status === 'published';
 
   return (
     <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-10">
@@ -149,7 +223,7 @@ export function EventDetailsPage() {
             </section>
           </div>
 
-          <aside className="lg:col-span-5 lg:sticky lg:top-24 bg-surface-card border border-outline-variant rounded-xl p-6 shadow-xs flex flex-col gap-6">
+          <aside className="lg:col-span-5 lg:sticky lg:top-24 bg-surface-card border border-outline-variant rounded-xl p-6 shadow-xs flex flex-col gap-5">
             <div className="flex items-center justify-between pb-4 border-b border-outline-variant">
               <div className="flex flex-col">
                 <span className="text-xs font-medium text-ink-muted">
@@ -165,19 +239,101 @@ export function EventDetailsPage() {
               </span>
             </div>
 
-            <div className="flex flex-col gap-3">
-              <button
-                type="button"
-                disabled
-                className="w-full py-3 rounded-lg bg-brand text-white text-sm font-medium opacity-60 cursor-not-allowed flex items-center justify-center gap-2"
-              >
-                <Ticket className="w-4 h-4" aria-hidden="true" />
-                <span>Purchase Tickets</span>
-              </button>
-              <p className="text-xs text-ink-muted text-center">
-                Ticket purchasing will be available in the next stage.
-              </p>
+            {!isPublished ? (
+              <Toast
+                variant="warning"
+                message="This event is not currently published for ticket purchases."
+              />
+            ) : null}
+
+            <div className="flex items-center justify-between rounded-lg border border-outline-variant bg-surface p-3.5">
+              <div className="flex flex-col">
+                <label
+                  htmlFor="ticket-quantity-input"
+                  className="text-sm font-medium text-ink"
+                >
+                  Quantity
+                </label>
+                <span className="text-xs text-ink-muted">
+                  Final total is confirmed by the server
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Decrease quantity"
+                  disabled={
+                    !isPublished ||
+                    createPurchase.isPending ||
+                    quantity <= 1
+                  }
+                  onClick={() =>
+                    updateQuantity(quantity - 1, event.ticket_quantity)
+                  }
+                  className="w-8 h-8 rounded-lg border border-outline-variant bg-surface-card flex items-center justify-center text-ink hover:bg-surface-low disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <Minus className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+                <input
+                  id="ticket-quantity-input"
+                  type="number"
+                  min={1}
+                  max={event.ticket_quantity}
+                  disabled={!isPublished || createPurchase.isPending}
+                  value={quantity}
+                  onChange={(e) => {
+                    const parsed = Number.parseInt(e.target.value, 10);
+                    updateQuantity(
+                      Number.isNaN(parsed) ? 0 : parsed,
+                      event.ticket_quantity,
+                    );
+                  }}
+                  className="w-14 text-center rounded-lg border border-outline-variant bg-surface-card py-1.5 text-sm font-medium text-ink tabular-nums focus:border-brand focus:outline-none"
+                />
+                <button
+                  type="button"
+                  aria-label="Increase quantity"
+                  disabled={
+                    !isPublished ||
+                    createPurchase.isPending ||
+                    quantity >= event.ticket_quantity
+                  }
+                  onClick={() =>
+                    updateQuantity(quantity + 1, event.ticket_quantity)
+                  }
+                  className="w-8 h-8 rounded-lg border border-outline-variant bg-surface-card flex items-center justify-center text-ink hover:bg-surface-low disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
+
+            {quantityError ? (
+              <p className="text-[13px] text-[#B91C1C]">{quantityError}</p>
+            ) : null}
+
+            {purchaseError ? (
+              <Toast variant="danger" message={purchaseError} />
+            ) : null}
+
+            <Button
+              size="lg"
+              disabled={!isPublished || Boolean(quantityError)}
+              isLoading={createPurchase.isPending}
+              onClick={() => void handleStartPurchase()}
+              leftIcon={<Ticket className="w-4 h-4" aria-hidden="true" />}
+              className="w-full"
+            >
+              {isAuthenticated
+                ? 'Continue to Checkout'
+                : 'Sign In to Purchase'}
+            </Button>
+
+            <p className="text-xs text-ink-muted text-center">
+              Live inventory is verified atomically on the server during
+              purchase and payment.
+            </p>
           </aside>
         </div>
       ) : null}

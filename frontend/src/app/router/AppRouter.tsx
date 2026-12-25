@@ -14,6 +14,9 @@ import { RegisterPage } from '../../features/auth/pages/RegisterPage';
 import { BrowseEventsPage } from '../../features/events/pages/BrowseEventsPage';
 import { EventDetailsPage } from '../../features/events/pages/EventDetailsPage';
 import { EventDiscoveryPage } from '../../features/events/pages/EventDiscoveryPage';
+import { CheckoutPage } from '../../features/purchases/pages/CheckoutPage';
+import { MyTicketsPage } from '../../features/tickets/pages/MyTicketsPage';
+import { TicketDetailPage } from '../../features/tickets/pages/TicketDetailPage';
 
 interface RolePlaceholderPageProps {
   title: string;
@@ -63,14 +66,11 @@ export function AppRouter() {
       <Route element={<ProtectedRoute allowedRoles={['attendee']} />}>
         <Route element={<AuthenticatedLayout />}>
           <Route path="/attendee/events" element={<BrowseEventsPage />} />
+          <Route path="/attendee/checkout" element={<CheckoutPage />} />
+          <Route path="/attendee/tickets" element={<MyTicketsPage />} />
           <Route
-            path="/attendee/tickets"
-            element={
-              <RolePlaceholderPage
-                title="My Tickets"
-                description="View your issued digital tickets and QR passes."
-              />
-            }
+            path="/attendee/tickets/:code"
+            element={<TicketDetailPage />}
           />
           <Route
             path="/attendee/profile"

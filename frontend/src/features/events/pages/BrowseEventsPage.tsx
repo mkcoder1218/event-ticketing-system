@@ -1,35 +1,62 @@
 import { AlertCircle, CalendarX2, RefreshCw, Search, X } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import { EventCard } from '../components/EventCard';
 import { EventCardSkeleton } from '../components/EventCardSkeleton';
 import { usePublishedEvents } from '../hooks/usePublishedEvents';
 
+type SortOption = 'soonest' | 'newest' | 'price_asc' | 'price_desc';
+
 export function BrowseEventsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get('q') ?? '';
+  const [sortBy, setSortBy] = useState<SortOption>('soonest');
   const { data: events, isLoading, isError, error, refetch } =
     usePublishedEvents();
 
-  const filteredEvents = useMemo(() => {
+  const filteredAndSortedEvents = useMemo(() => {
     if (!events) {
       return [];
     }
-    const normalized = query.trim().toLowerCase();
-    if (!normalized) {
-      return events;
-    }
 
-    return events.filter((event) => {
+    const normalized = query.trim().toLowerCase();
+    const filtered = normalized
+      ? events.filter((event) => {
+          return (
+            event.title.toLowerCase().includes(normalized) ||
+            event.venue_name.toLowerCase().includes(normalized) ||
+            event.venue_address.toLowerCase().includes(normalized) ||
+            event.description.toLowerCase().includes(normalized)
+          );
+        })
+      : [...events];
+
+    filtered.sort((a, b) => {
+      if (sortBy === 'soonest') {
+        return (
+          new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime()
+        );
+      }
+      if (sortBy === 'price_asc') {
+        return (
+          Number.parseFloat(a.ticket_price) -
+          Number.parseFloat(b.ticket_price)
+        );
+      }
+      if (sortBy === 'price_desc') {
+        return (
+          Number.parseFloat(b.ticket_price) -
+          Number.parseFloat(a.ticket_price)
+        );
+      }
       return (
-        event.title.toLowerCase().includes(normalized) ||
-        event.venue_name.toLowerCase().includes(normalized) ||
-        event.venue_address.toLowerCase().includes(normalized) ||
-        event.description.toLowerCase().includes(normalized)
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
       );
     });
-  }, [events, query]);
+
+    return filtered;
+  }, [events, query, sortBy]);
 
   function handleQueryChange(nextValue: string) {
     if (nextValue.trim()) {
@@ -51,30 +78,49 @@ export function BrowseEventsPage() {
         </p>
       </div>
 
-      <div className="mb-8 bg-surface-card border border-outline-variant rounded-lg p-2 shadow-xs flex items-center gap-2">
-        <Search
-          className="w-4 h-4 text-ink-muted ml-2.5 shrink-0"
-          aria-hidden="true"
-        />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => handleQueryChange(e.target.value)}
-          placeholder="Filter events by title, venue, or address..."
-          aria-label="Filter published events"
-          className="w-full py-2 px-1 bg-transparent text-sm text-ink placeholder:text-slate-400 focus:outline-none"
-        />
-        {query ? (
-          <button
-            type="button"
-            onClick={() => handleQueryChange('')}
-            aria-label="Clear search"
-            className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:text-ink hover:bg-surface-low cursor-pointer shrink-0"
+      <div className="mb-8 bg-surface-card border border-outline-variant rounded-lg p-2 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+        <div className="flex-1 flex items-center gap-2">
+          <Search
+            className="w-4 h-4 text-ink-muted ml-2.5 shrink-0"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => handleQueryChange(e.target.value)}
+            placeholder="Filter events by title, venue, or address..."
+            aria-label="Filter published events"
+            className="w-full py-2 px-1 bg-transparent text-sm text-ink placeholder:text-slate-400 focus:outline-none"
+          />
+          {query ? (
+            <button
+              type="button"
+              onClick={() => handleQueryChange('')}
+              aria-label="Clear search"
+              className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:text-ink hover:bg-surface-low cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Clear</span>
+            </button>
+          ) : null}
+        </div>
+
+        <div className="sm:border-l border-outline-variant sm:pl-2 flex items-center">
+          <label htmlFor="events-sort" className="sr-only">
+            Sort events
+          </label>
+          <select
+            id="events-sort"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortOption)}
+            className="w-full sm:w-48 rounded-md bg-transparent px-2.5 py-2 text-sm text-ink focus:outline-none cursor-pointer"
           >
-            <X className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Clear</span>
-          </button>
-        ) : null}
+            <option value="soonest">Sort: Upcoming soonest</option>
+            <option value="newest">Sort: Recently added</option>
+            <option value="price_asc">Sort: Price low to high</option>
+            <option value="price_desc">Sort: Price high to low</option>
+          </select>
+        </div>
       </div>
 
       {isLoading ? (
@@ -109,7 +155,7 @@ export function BrowseEventsPage() {
             <span>Retry</span>
           </button>
         </div>
-      ) : filteredEvents.length === 0 ? (
+      ) : filteredAndSortedEvents.length === 0 ? (
         <div className="rounded-xl border border-outline-variant bg-surface-card p-12 text-center flex flex-col items-center gap-3">
           <CalendarX2 className="w-8 h-8 text-ink-muted" aria-hidden="true" />
           <h2 className="text-lg font-semibold text-ink">
@@ -134,7 +180,7 @@ export function BrowseEventsPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredEvents.map((event) => (
+          {filteredAndSortedEvents.map((event) => (
             <EventCard key={event.id} event={event} />
           ))}
         </div>
