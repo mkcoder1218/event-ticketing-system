@@ -1,5 +1,5 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 
 from apps.events.models import Event
 from apps.events.permissions import IsEventOwner, IsOrganizer
-from apps.events.serializers import EventSerializer
+from apps.events.serializers import EventSerializer, OrganizerEventSerializer
 from apps.events.services.event_service import publish_event
 
 
@@ -27,13 +27,18 @@ class EventListCreateView(generics.ListCreateAPIView):
 
 
 class MyEventListView(generics.ListAPIView):
-    serializer_class = EventSerializer
+    serializer_class = OrganizerEventSerializer
     permission_classes = [IsAuthenticated, IsOrganizer]
 
     def get_queryset(self):
-        return Event.objects.filter(
-            organizer=self.request.user
-        ).select_related("organizer")
+        return (
+            Event.objects.filter(organizer=self.request.user)
+            .select_related("organizer")
+            .annotate(
+                tickets_sold=Count("tickets", distinct=True),
+                checked_in_count=Count("tickets__checkin", distinct=True),
+            )
+        )
 
 
 class EventDetailView(generics.RetrieveUpdateAPIView):

@@ -1,9 +1,13 @@
 import { apiClient } from '../../../lib/api/client';
 import type { PublicEvent } from '../../events/types';
-import type { EventWritePayload, UpdateEventVariables } from '../types';
+import type {
+  EventWritePayload,
+  OrganizerEvent,
+  UpdateEventVariables,
+} from '../types';
 
-export async function fetchMyEvents(): Promise<PublicEvent[]> {
-  const { data } = await apiClient.get<PublicEvent[]>('/events/mine/');
+export async function fetchMyEvents(): Promise<OrganizerEvent[]> {
+  const { data } = await apiClient.get<OrganizerEvent[]>('/events/mine/');
   return data;
 }
 

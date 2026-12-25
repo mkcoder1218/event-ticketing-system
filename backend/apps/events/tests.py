@@ -15,6 +15,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.checkins.models import CheckIn
 from apps.tickets.models import Purchase, Ticket
 
 from .models import Event
@@ -745,3 +746,76 @@ class SeedSampleDataCommandTests(TestCase):
 
         call_command("seed_sample_data", stdout=StringIO())
         self.assertEqual(Event.objects.count(), first_event_count)
+
+
+class OrganizerMetricsAPITests(APITestCase):
+    def test_organizer_mine_endpoint_includes_tickets_sold_and_checked_in_counts(
+        self,
+    ):
+        organizer = User.objects.create_user(
+            username="metrics_organizer",
+            email="metrics_organizer@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ORGANIZER,
+        )
+        attendee = User.objects.create_user(
+            username="metrics_attendee",
+            email="metrics_attendee@example.com",
+            password="StrongPassword123!",
+            role=User.Role.ATTENDEE,
+        )
+        staff = User.objects.create_user(
+            username="metrics_staff",
+            email="metrics_staff@example.com",
+            password="StrongPassword123!",
+            role=User.Role.DOOR_STAFF,
+        )
+        now = timezone.now()
+        event = Event.objects.create(
+            organizer=organizer,
+            title="Metrics Event",
+            slug="metrics-event",
+            description="Event with sales and check-ins.",
+            venue_name="Addis Arena",
+            venue_address="Addis Ababa, Ethiopia",
+            starts_at=now + timedelta(days=5),
+            ends_at=now + timedelta(days=5, hours=3),
+            ticket_price=Decimal("200.00"),
+            ticket_quantity=50,
+            status=Event.Status.PUBLISHED,
+            published_at=now,
+        )
+        succeeded_purchase = Purchase.objects.create(
+            attendee=attendee,
+            event=event,
+            quantity=3,
+            unit_price=event.ticket_price,
+            status=Purchase.Status.SUCCEEDED,
+        )
+        tickets = [
+            Ticket.objects.create(
+                purchase=succeeded_purchase,
+                event=event,
+                attendee=attendee,
+            )
+            for _ in range(3)
+        ]
+        CheckIn.objects.create(ticket=tickets[0], checked_in_by=staff)
+
+        # Pending purchases must not be counted as sold tickets.
+        Purchase.objects.create(
+            attendee=attendee,
+            event=event,
+            quantity=10,
+            unit_price=event.ticket_price,
+            status=Purchase.Status.PENDING,
+        )
+
+        token = str(RefreshToken.for_user(organizer).access_token)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+        response = self.client.get(reverse("events:event-mine"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]["tickets_sold"], 3)
+        self.assertEqual(response.data[0]["checked_in_count"], 1)

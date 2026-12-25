@@ -1,7 +1,6 @@
 import {
   Calendar,
   CheckCircle2,
-  CreditCard,
   PlusCircle,
   QrCode,
   Ticket,
@@ -16,7 +15,6 @@ import { EmptyState } from '../../../components/ui/EmptyState';
 import { ErrorState } from '../../../components/ui/ErrorState';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { Skeleton } from '../../../components/ui/Skeleton';
-import { Toast } from '../../../components/ui/Toast';
 import { useAuth } from '../../auth/hooks/useAuth';
 import type { EventStatus } from '../../events/types';
 import {
@@ -44,6 +42,10 @@ export function OrganizerDashboardPage() {
     events?.filter((e) => e.status === 'cancelled').length ?? 0;
   const totalCapacity =
     events?.reduce((sum, event) => sum + event.ticket_quantity, 0) ?? 0;
+  const totalTicketsSold =
+    events?.reduce((sum, event) => sum + event.tickets_sold, 0) ?? 0;
+  const totalCheckedIn =
+    events?.reduce((sum, event) => sum + event.checked_in_count, 0) ?? 0;
   const recentEvents = events?.slice(0, 5) ?? [];
 
   return (
@@ -118,16 +120,15 @@ export function OrganizerDashboardPage() {
             <Card>
               <CardContent className="space-y-2">
                 <div className="flex items-center justify-between text-ink-muted">
-                  <span className="text-xs font-medium">
-                    Tickets Sold &amp; Revenue
-                  </span>
-                  <CreditCard className="w-4 h-4" aria-hidden="true" />
+                  <span className="text-xs font-medium">Tickets Sold</span>
+                  <Ticket className="w-4 h-4" aria-hidden="true" />
                 </div>
-                <div className="text-sm font-semibold text-ink">
-                  Unavailable
+                <div className="text-2xl font-bold text-ink tabular-nums">
+                  {totalTicketsSold.toLocaleString('en-US')}
                 </div>
-                <p className="text-xs text-ink-muted">
-                  Backend organizer sales metrics endpoint is not yet exposed.
+                <p className="text-xs text-ink-muted tabular-nums">
+                  Issued across {totalEvents} owned{' '}
+                  {totalEvents === 1 ? 'event' : 'events'}
                 </p>
               </CardContent>
             </Card>
@@ -135,24 +136,24 @@ export function OrganizerDashboardPage() {
             <Card>
               <CardContent className="space-y-2">
                 <div className="flex items-center justify-between text-ink-muted">
-                  <span className="text-xs font-medium">Check-In Activity</span>
+                  <span className="text-xs font-medium">
+                    Checked-In Admissions
+                  </span>
                   <QrCode className="w-4 h-4" aria-hidden="true" />
                 </div>
-                <div className="text-sm font-semibold text-ink">
-                  Unavailable
+                <div className="text-2xl font-bold text-ink tabular-nums">
+                  {totalCheckedIn.toLocaleString('en-US')}
+                  <span className="text-sm font-normal text-ink-muted">
+                    {' '}
+                    / {totalTicketsSold.toLocaleString('en-US')}
+                  </span>
                 </div>
                 <p className="text-xs text-ink-muted">
-                  Backend organizer check-in summary endpoint is not yet
-                  exposed.
+                  Verified gate admissions
                 </p>
               </CardContent>
             </Card>
           </div>
-
-          <Toast
-            variant="info"
-            message="Event counts and configured capacities are live from GET /api/events/mine/. Organizer sales revenue and check-in activity require dedicated backend reporting endpoints."
-          />
 
           <Card>
             <CardHeader className="flex items-center justify-between">
@@ -195,7 +196,8 @@ export function OrganizerDashboardPage() {
                       <th className="px-6 py-3">Date</th>
                       <th className="px-6 py-3">Status</th>
                       <th className="px-6 py-3">Price</th>
-                      <th className="px-6 py-3">Capacity</th>
+                      <th className="px-6 py-3">Sold / Cap</th>
+                      <th className="px-6 py-3">Checked In</th>
                       <th className="px-6 py-3 text-right">Action</th>
                     </tr>
                   </thead>
@@ -220,7 +222,10 @@ export function OrganizerDashboardPage() {
                           )}
                         </td>
                         <td className="px-6 py-3.5 text-ink-muted tabular-nums">
-                          {event.ticket_quantity}
+                          {event.tickets_sold} / {event.ticket_quantity}
+                        </td>
+                        <td className="px-6 py-3.5 text-ink-muted tabular-nums">
+                          {event.checked_in_count}
                         </td>
                         <td className="px-6 py-3.5 text-right">
                           <Link

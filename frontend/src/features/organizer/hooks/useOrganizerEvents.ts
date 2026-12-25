@@ -11,12 +11,16 @@ import {
   publishEventRequest,
   updateEventRequest,
 } from '../api/organizerEventsApi';
-import type { EventWritePayload, UpdateEventVariables } from '../types';
+import type {
+  EventWritePayload,
+  OrganizerEvent,
+  UpdateEventVariables,
+} from '../types';
 
 export const MY_EVENTS_QUERY_KEY = ['events', 'mine'] as const;
 
 export function useMyEvents() {
-  return useQuery<PublicEvent[], ApiClientError>({
+  return useQuery<OrganizerEvent[], ApiClientError>({
     queryKey: MY_EVENTS_QUERY_KEY,
     queryFn: fetchMyEvents,
   });

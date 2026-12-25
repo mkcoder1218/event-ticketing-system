@@ -164,7 +164,8 @@ export function OrganizerEventsPage() {
                   <th className="px-6 py-3">Venue &amp; Date</th>
                   <th className="px-6 py-3">Status</th>
                   <th className="px-6 py-3">Price</th>
-                  <th className="px-6 py-3">Capacity</th>
+                  <th className="px-6 py-3">Sold / Cap</th>
+                  <th className="px-6 py-3">Checked In</th>
                   <th className="px-6 py-3 text-right">Actions</th>
                 </tr>
               </thead>
@@ -192,7 +193,10 @@ export function OrganizerEventsPage() {
                       {formatTicketPrice(event.ticket_price, event.currency)}
                     </td>
                     <td className="px-6 py-4 text-ink-muted tabular-nums">
-                      {event.ticket_quantity}
+                      {event.tickets_sold} / {event.ticket_quantity}
+                    </td>
+                    <td className="px-6 py-4 text-ink-muted tabular-nums">
+                      {event.checked_in_count}
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="inline-flex items-center gap-3">

@@ -115,3 +115,18 @@ class EventSerializer(serializers.ModelSerializer):
             if hasattr(exc, "message_dict"):
                 raise serializers.ValidationError(exc.message_dict) from exc
             raise serializers.ValidationError(exc.messages) from exc
+
+
+class OrganizerEventSerializer(EventSerializer):
+    tickets_sold = serializers.IntegerField(read_only=True)
+    checked_in_count = serializers.IntegerField(read_only=True)
+
+    class Meta(EventSerializer.Meta):
+        fields = EventSerializer.Meta.fields + [
+            "tickets_sold",
+            "checked_in_count",
+        ]
+        read_only_fields = EventSerializer.Meta.read_only_fields + [
+            "tickets_sold",
+            "checked_in_count",
+        ]

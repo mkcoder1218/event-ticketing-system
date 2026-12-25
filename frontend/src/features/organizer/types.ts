@@ -1,3 +1,10 @@
+import type { PublicEvent } from '../events/types';
+
+export interface OrganizerEvent extends PublicEvent {
+  tickets_sold: number;
+  checked_in_count: number;
+}
+
 export interface EventWritePayload {
   title: string;
   slug: string;
