@@ -17,6 +17,8 @@ import { Toast } from '../../../components/ui/Toast';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { useCreatePurchase } from '../../purchases/hooks/usePurchases';
 import { useEventDetail } from '../hooks/useEventDetail';
+import { isDemoEvent } from '../data/demoEvents';
+import { EventCover } from '../components/EventCover';
 import {
   formatEventDate,
   formatEventTimeRange,
@@ -53,7 +55,7 @@ export function EventDetailsPage() {
   }
 
   async function handleStartPurchase() {
-    if (!event) {
+    if (!event || isDemoEvent(event)) {
       return;
     }
 
@@ -93,7 +95,8 @@ export function EventDetailsPage() {
     }
   }
 
-  const isPublished = event?.status === 'published';
+  const isDemo = Boolean(event && isDemoEvent(event));
+  const isPublished = event?.status === 'published' && !isDemo;
 
   return (
     <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-10">
@@ -160,10 +163,11 @@ export function EventDetailsPage() {
       ) : event ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           <div className="lg:col-span-7 flex flex-col gap-8">
+            {event.cover_image_url ? <EventCover src={event.cover_image_url} eager className="aspect-video rounded-xl" /> : null}
             <div className="flex flex-col gap-3">
               <div className="flex items-center gap-2.5">
                 <span className="inline-flex items-center rounded-full bg-[#DCFCE7] text-[#14532D] px-2.5 py-0.5 text-xs font-medium capitalize">
-                  {event.status}
+                  {isDemo ? 'Demo event' : event.status}
                 </span>
                 <span className="text-xs font-medium text-ink-muted">
                   Organized by {event.organizer_username}
@@ -242,7 +246,7 @@ export function EventDetailsPage() {
             {!isPublished ? (
               <Toast
                 variant="warning"
-                message="This event is not currently published for ticket purchases."
+                message={isDemo ? 'This is a demo event. Ticket purchases will be available when the backend is connected.' : 'This event is not currently published for ticket purchases.'}
               />
             ) : null}
 
@@ -325,7 +329,7 @@ export function EventDetailsPage() {
               leftIcon={<Ticket className="w-4 h-4" aria-hidden="true" />}
               className="w-full"
             >
-              {isAuthenticated
+              {isDemo ? 'Preview only' : isAuthenticated
                 ? 'Continue to Checkout'
                 : 'Sign In to Purchase'}
             </Button>

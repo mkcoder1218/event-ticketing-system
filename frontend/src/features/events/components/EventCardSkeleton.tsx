@@ -4,7 +4,7 @@ export function EventCardSkeleton() {
       aria-hidden="true"
       className="flex flex-col bg-surface-card border border-outline-variant rounded-lg overflow-hidden shadow-xs animate-pulse"
     >
-      <div className="h-2 bg-slate-200" />
+      <div className="aspect-[16/10] bg-slate-200" />
       <div className="p-5 flex-1 flex flex-col justify-between gap-4">
         <div className="flex flex-col gap-2.5">
           <div className="h-3.5 w-28 rounded bg-slate-200" />

@@ -3,8 +3,7 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import { Select, type SelectOption } from '../../../components/ui/Select';
-import { EventCard } from '../components/EventCard';
-import { EventCardSkeleton } from '../components/EventCardSkeleton';
+import { EventGrid } from '../components/EventGrid';
 import { usePublishedEvents } from '../hooks/usePublishedEvents';
 
 type SortOption = 'soonest' | 'newest' | 'price_asc' | 'price_desc';
@@ -78,11 +77,10 @@ export function BrowseEventsPage() {
     <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-10">
       <div className="flex flex-col gap-2 mb-8">
         <h1 className="text-3xl font-bold tracking-tight text-ink">
-          Browse Published Events
+          Browse events
         </h1>
         <p className="text-sm text-ink-muted">
-          Explore all currently published events and filter by title, venue, or
-          description.
+          Search upcoming events by title, venue, or description.
         </p>
       </div>
 
@@ -127,11 +125,7 @@ export function BrowseEventsPage() {
       </div>
 
       {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <EventCardSkeleton key={index} />
-          ))}
-        </div>
+        <EventGrid isLoading />
       ) : isError ? (
         <div
           role="alert"
@@ -182,11 +176,7 @@ export function BrowseEventsPage() {
           ) : null}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredAndSortedEvents.map((event) => (
-            <EventCard key={event.id} event={event} />
-          ))}
-        </div>
+        <EventGrid events={filteredAndSortedEvents} />
       )}
     </main>
   );

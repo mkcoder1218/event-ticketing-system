@@ -2,183 +2,70 @@ import { LogOut, Menu, Ticket, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 
+import { Button } from '../../../components/ui/Button';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { getRoleHomeRoute } from '../../auth/utils/roles';
-
-const ROLE_LABELS: Record<string, string> = {
-  attendee: 'Attendee',
-  organizer: 'Organizer',
-  door_staff: 'Door Staff',
-};
 
 export function EventsNavbar() {
   const { user, isAuthenticated, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const links = [
+    { to: '/', label: 'Discover', end: true },
+    { to: '/events', label: 'Browse events', end: false },
+    ...(isAuthenticated && user ? [{ to: getRoleHomeRoute(user.role), label: 'My workspace', end: false }] : []),
+  ];
 
-  const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    isActive
-      ? 'text-sm font-medium text-white border-b-2 border-violet-300 py-5'
-      : 'text-sm font-medium text-slate-300 hover:text-white py-5 transition-colors duration-120';
-
-  const mobileNavLinkClass = ({ isActive }: { isActive: boolean }) =>
-    isActive
-      ? 'block rounded-lg bg-white/10 px-3 py-2 text-sm font-medium text-white'
-      : 'block rounded-lg px-3 py-2 text-sm font-medium text-slate-300 hover:bg-white/10 hover:text-white';
+  function closeMenu() {
+    setMobileOpen(false);
+  }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0d1020] text-white shadow-[0_8px_30px_rgba(13,16,32,0.12)]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
-        <div className="flex items-center gap-10">
-          <Link to="/" className="flex items-center gap-2.5 text-white">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-400 to-brand text-white shadow-lg shadow-violet-950/40">
-              <Ticket className="w-4 h-4" aria-hidden="true" />
-            </span>
-            <span className="text-lg font-semibold tracking-[-0.03em]">Event SHU</span>
-          </Link>
-
-          <nav aria-label="Primary" className="hidden md:flex items-center gap-6">
-            <NavLink to="/" end className={navLinkClass}>
-              Discover
+    <header className="sticky top-0 z-30 border-b border-outline-variant bg-surface-card">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-4 sm:px-6">
+        <Link to="/" onClick={closeMenu} className="flex shrink-0 items-center gap-2.5 text-ink">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-navy text-white">
+            <Ticket className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span className="text-xl font-bold tracking-tight">Event SHU</span>
+        </Link>
+        <nav aria-label="Primary" className="hidden items-center gap-7 md:flex">
+          {links.map(({ to, label, end }) => (
+            <NavLink key={to} to={to} end={end} className={({ isActive }) => `border-b-2 py-5 text-sm font-medium ${isActive ? 'border-brand text-brand' : 'border-transparent text-ink-muted hover:text-ink'}`}>
+              {label}
             </NavLink>
-            <NavLink to="/events" className={navLinkClass}>
-              Browse Events
-            </NavLink>
-            {isAuthenticated && user && user.role !== 'attendee' ? (
-              <NavLink
-                to={getRoleHomeRoute(user.role)}
-                className={navLinkClass}
-              >
-                {user.role === 'organizer'
-                  ? 'Organizer Workspace'
-                  : 'Door Staff Console'}
-              </NavLink>
-            ) : null}
-          </nav>
-        </div>
-
-        <div className="hidden md:flex items-center gap-3">
+          ))}
+        </nav>
+        <div className="hidden items-center gap-3 md:flex">
           {isAuthenticated && user ? (
             <>
-              <div className="flex items-center gap-2 text-sm">
-                <span className="font-medium text-white">{user.username}</span>
-                <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-xs font-medium text-slate-300">
-                  {ROLE_LABELS[user.role] ?? user.role}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={logout}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-slate-300 transition-colors duration-120 hover:bg-white/15 hover:text-white"
-              >
-                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Log out</span>
-              </button>
+              <span className="text-sm font-medium text-ink">{user.username}</span>
+              <Button variant="outline" onClick={logout} leftIcon={<LogOut className="h-4 w-4" aria-hidden="true" />}>Log out</Button>
             </>
           ) : (
             <>
-              <Link
-                to="/login"
-                className="rounded-lg px-4 py-2 text-sm font-medium text-slate-300 transition-colors duration-120 hover:bg-white/10 hover:text-white"
-              >
-                Sign In
-              </Link>
-              <Link
-                to="/register"
-                className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-[#17152e] transition-colors duration-120 hover:bg-violet-100"
-              >
-                Get Started
-              </Link>
+              <Link to="/login" className="px-3 py-2 text-sm font-medium text-ink hover:text-brand">Sign in</Link>
+              <Link to="/register" className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover">Create account</Link>
             </>
           )}
         </div>
-
-        <button
-          type="button"
-          onClick={() => setMobileOpen((prev) => !prev)}
-          aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          aria-expanded={mobileOpen}
-          className="inline-flex items-center justify-center rounded-lg border border-white/15 bg-white/10 p-2 text-white hover:bg-white/15 md:hidden"
-        >
-          {mobileOpen ? (
-            <X className="w-5 h-5" aria-hidden="true" />
-          ) : (
-            <Menu className="w-5 h-5" aria-hidden="true" />
-          )}
-        </button>
+        <Button variant="ghost" className="md:hidden" onClick={() => setMobileOpen(!mobileOpen)} aria-label={mobileOpen ? 'Close menu' : 'Open menu'} aria-expanded={mobileOpen}>
+          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+        </Button>
       </div>
-
       {mobileOpen ? (
-        <div className="space-y-3 border-t border-white/10 bg-[#101426] px-4 py-4 md:hidden">
-          <nav aria-label="Mobile" className="space-y-1">
-            <NavLink
-              to="/"
-              end
-              onClick={() => setMobileOpen(false)}
-              className={mobileNavLinkClass}
-            >
-              Discover
-            </NavLink>
-            <NavLink
-              to="/events"
-              onClick={() => setMobileOpen(false)}
-              className={mobileNavLinkClass}
-            >
-              Browse Events
-            </NavLink>
-            {isAuthenticated && user && user.role !== 'attendee' ? (
-              <NavLink
-                to={getRoleHomeRoute(user.role)}
-                onClick={() => setMobileOpen(false)}
-                className={mobileNavLinkClass}
-              >
-                {user.role === 'organizer'
-                  ? 'Organizer Workspace'
-                  : 'Door Staff Console'}
-              </NavLink>
-            ) : null}
-          </nav>
-
-          <div className="pt-3 border-t border-outline-variant flex items-center justify-between gap-3">
-            {isAuthenticated && user ? (
-              <>
-                <div className="flex items-center gap-2 text-sm">
-                  <span className="font-medium text-white">{user.username}</span>
-                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs text-slate-300">
-                    {ROLE_LABELS[user.role] ?? user.role}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileOpen(false);
-                    logout();
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white"
-                >
-                  <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Log out</span>
-                </button>
-              </>
-            ) : (
-              <div className="flex w-full items-center gap-2">
-                <Link
-                  to="/login"
-                  onClick={() => setMobileOpen(false)}
-                    className="flex-1 rounded-lg border border-white/15 px-4 py-2 text-center text-sm font-medium text-white hover:bg-white/10"
-                >
-                  Sign In
-                </Link>
-                <Link
-                  to="/register"
-                  onClick={() => setMobileOpen(false)}
-                  className="flex-1 rounded-lg bg-white px-4 py-2 text-center text-sm font-semibold text-[#17152e] hover:bg-violet-100"
-                >
-                  Get Started
-                </Link>
-              </div>
-            )}
-          </div>
-        </div>
+        <nav aria-label="Mobile" className="space-y-2 border-t border-outline-variant px-4 py-4 md:hidden">
+          {links.map(({ to, label, end }) => (
+            <NavLink key={to} to={to} end={end} onClick={closeMenu} className={({ isActive }) => `block rounded-lg px-3 py-2.5 text-sm font-medium ${isActive ? 'bg-brand-soft text-brand' : 'text-ink hover:bg-surface-low'}`}>{label}</NavLink>
+          ))}
+          {isAuthenticated && user ? (
+            <Button variant="outline" onClick={() => { closeMenu(); logout(); }}>Log out</Button>
+          ) : (
+            <div className="flex gap-3 border-t border-outline-variant pt-3">
+              <Link to="/login" onClick={closeMenu} className="flex-1 rounded-lg border border-outline-variant px-4 py-2.5 text-center text-sm font-medium text-ink">Sign in</Link>
+              <Link to="/register" onClick={closeMenu} className="flex-1 rounded-lg bg-brand px-4 py-2.5 text-center text-sm font-semibold text-white">Create account</Link>
+            </div>
+          )}
+        </nav>
       ) : null}
     </header>
   );
