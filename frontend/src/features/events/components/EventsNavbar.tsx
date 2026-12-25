@@ -1,3 +1,4 @@
+import { AuthLink } from '../../auth/components/AuthLink';
 import { BrandMark } from '../../../components/ui/BrandMark';
 import { LogOut, Menu, X } from 'lucide-react';
 import { useState } from 'react';
@@ -41,8 +42,8 @@ export function EventsNavbar() {
             </>
           ) : (
             <>
-              <Button asChild variant="ghost"><Link to="/login">Sign in</Link></Button>
-              <Button asChild><Link to="/register">Create account</Link></Button>
+              <Button asChild variant="ghost"><AuthLink mode="login">Sign in</AuthLink></Button>
+              <Button asChild><AuthLink mode="register">Create account</AuthLink></Button>
             </>
           )}
         </div>
@@ -59,8 +60,8 @@ export function EventsNavbar() {
             <Button variant="outline" onClick={() => { closeMenu(); logout(); }}>Log out</Button>
           ) : (
             <div className="flex gap-3 border-t border-outline-variant pt-3">
-              <Button asChild variant="outline" className="flex-1"><Link to="/login" onClick={closeMenu}>Sign in</Link></Button>
-              <Button asChild className="flex-1"><Link to="/register" onClick={closeMenu}>Create account</Link></Button>
+              <Button asChild variant="outline" className="flex-1"><AuthLink mode="login" onClick={closeMenu}>Sign in</AuthLink></Button>
+              <Button asChild className="flex-1"><AuthLink mode="register" onClick={closeMenu}>Create account</AuthLink></Button>
             </div>
           )}
         </nav>

@@ -1,5 +1,7 @@
 import { CalendarDays } from 'lucide-react';
 import { useState } from 'react';
+import { Skeleton } from '../../../components/ui/Skeleton';
+import { cn } from '../../../lib/utils';
 
 interface EventCoverProps {
   src?: string;
@@ -7,21 +9,31 @@ interface EventCoverProps {
   eager?: boolean;
 }
 
-export function EventCover({ src, className = '', eager = false }: EventCoverProps) {
+export function EventCover({ src, className, eager = false }: EventCoverProps) {
+  const [loadedSrc, setLoadedSrc] = useState<string>();
   const [failedSrc, setFailedSrc] = useState<string>();
+  const hasImage = Boolean(src && src !== failedSrc);
+  const loaded = src === loadedSrc;
+
   return (
-    <div className={`relative overflow-hidden bg-surface-low ${className}`}>
-      {src && src !== failedSrc ? (
-        <img
-          src={src}
-          alt=""
-          loading={eager ? 'eager' : 'lazy'}
-          onError={() => setFailedSrc(src)}
-          className="absolute inset-0 h-full w-full object-cover"
-        />
+    <div className={cn('relative overflow-hidden bg-surface-low', className)}>
+      {hasImage ? (
+        <>
+          {!loaded && <Skeleton className="absolute inset-0 rounded-none" />}
+          <img
+            key={src}
+            src={src}
+            alt=""
+            loading={eager ? 'eager' : 'lazy'}
+            decoding="async"
+            onLoad={() => setLoadedSrc(src)}
+            onError={() => setFailedSrc(src)}
+            className={cn('absolute inset-0 h-full w-full object-cover transition-opacity duration-500', loaded ? 'opacity-100' : 'opacity-0')}
+          />
+        </>
       ) : (
         <div className="absolute inset-0 flex items-center justify-center text-ink-muted/40">
-          <CalendarDays className="h-12 w-12" aria-hidden="true" />
+          <CalendarDays className="size-9" aria-hidden="true" />
         </div>
       )}
     </div>

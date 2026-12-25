@@ -1,3 +1,4 @@
+import { AuthLink } from '../../auth/components/AuthLink';
 import { BrandMark } from '../../../components/ui/BrandMark';
 import { Link } from 'react-router-dom';
 
@@ -34,15 +35,14 @@ export function EventsFooter() {
           <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             Account
           </span>
-          <Link to="/login" className="text-sm text-slate-200 hover:text-white">
+          <AuthLink mode="login" className="text-sm text-slate-200 hover:text-white">
             Sign In
-          </Link>
-          <Link
-            to="/register"
+          </AuthLink>
+          <AuthLink mode="register"
             className="text-sm text-slate-200 hover:text-white"
           >
             Create Attendee Account
-          </Link>
+          </AuthLink>
         </div>
       </div>
     </footer>

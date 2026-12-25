@@ -20,6 +20,7 @@ import { useCreatePurchase } from '../../purchases/hooks/usePurchases';
 import { useEventDetail } from '../hooks/useEventDetail';
 import { isDemoEvent } from '../data/demoEvents';
 import { EventCover } from '../components/EventCover';
+import { EventDetailSkeleton } from '../components/EventDetailSkeleton';
 import {
   formatEventDate,
   formatEventTimeRange,
@@ -63,7 +64,7 @@ export function EventDetailsPage() {
     setPurchaseError(null);
 
     if (!isAuthenticated || !user) {
-      navigate('/login', { state: { from: location } });
+      navigate('/login', { state: { from: location, background: location } });
       return;
     }
 
@@ -112,14 +113,7 @@ export function EventDetailsPage() {
       </div>
 
       {isLoading ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 animate-pulse">
-          <div className="lg:col-span-7 space-y-6">
-            <div className="h-8 w-3/4 rounded bg-slate-200" />
-            <div className="h-28 rounded-lg bg-slate-200" />
-            <div className="h-40 rounded-lg bg-slate-100" />
-          </div>
-          <div className="lg:col-span-5 h-64 rounded-xl bg-slate-200" />
-        </div>
+        <EventDetailSkeleton />
       ) : isError && error.status === 404 ? (
         <div className="rounded-xl border border-outline-variant bg-surface-card p-12 text-center flex flex-col items-center gap-3">
           <Ticket className="w-8 h-8 text-ink-muted" aria-hidden="true" />

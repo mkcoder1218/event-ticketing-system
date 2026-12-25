@@ -1,4 +1,4 @@
-import { Loader2 } from 'lucide-react';
+import { Skeleton } from '../../../components/ui/Skeleton';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 
 import { useAuth } from '../hooks/useAuth';
@@ -15,10 +15,18 @@ export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="flex items-center gap-2 text-sm text-slate-600">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          <span>Restoring session...</span>
+      <div role="status" aria-label="Restoring session" aria-busy="true" className="flex min-h-screen bg-surface">
+        <aside className="hidden w-64 shrink-0 space-y-4 border-r border-outline-variant bg-surface-card p-5 lg:block">
+          <Skeleton className="h-9 w-36" />
+          {Array.from({ length: 5 }, (_, index) => <Skeleton key={index} className="h-10 w-full" />)}
+        </aside>
+        <div className="min-w-0 flex-1 space-y-6 p-6 sm:p-8">
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-8 w-44" />
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="h-28 w-full" />)}
+          </div>
+          <Skeleton className="h-64 w-full" />
         </div>
       </div>
     );

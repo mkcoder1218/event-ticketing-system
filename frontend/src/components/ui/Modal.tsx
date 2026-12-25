@@ -1,6 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
+import { cn } from '../../lib/utils';
 import { Button } from './Button';
 
 interface ModalProps {
@@ -9,14 +10,16 @@ interface ModalProps {
   title: string;
   description?: string;
   children: ReactNode;
+  className?: string;
+  onCloseAutoFocus?: ComponentProps<typeof Dialog.Content>['onCloseAutoFocus'];
 }
 
-export function Modal({ isOpen, onClose, title, description, children }: ModalProps) {
+export function Modal({ isOpen, onClose, title, description, children, className, onCloseAutoFocus }: ModalProps) {
   return (
     <Dialog.Root open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
       <Dialog.Portal>
         <Dialog.Overlay data-slot="dialog-overlay" className="fixed inset-0 z-50 bg-navy/50" />
-        <Dialog.Content data-slot="dialog-content" {...(!description ? { 'aria-describedby': undefined } : {})} className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-outline-variant bg-surface-card p-6 shadow-lg outline-none">
+        <Dialog.Content data-slot="dialog-content" {...(!description ? { 'aria-describedby': undefined } : {})} onCloseAutoFocus={onCloseAutoFocus} className={cn("fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-xl border border-outline-variant bg-surface-card p-6 shadow-lg outline-none", className)}>
           <div className="flex items-start justify-between gap-4">
             <div>
               <Dialog.Title className="text-lg font-semibold text-ink">{title}</Dialog.Title>
