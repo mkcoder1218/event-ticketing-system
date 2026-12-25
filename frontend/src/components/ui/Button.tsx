@@ -5,7 +5,7 @@ import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { cn } from '../../lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg font-semibold outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-60 aria-disabled:pointer-events-none aria-disabled:opacity-60',
+  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg font-semibold outline-none focus-visible:ring-2 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-60 aria-disabled:pointer-events-none aria-disabled:opacity-60',
   {
     variants: {
       variant: {
@@ -13,7 +13,8 @@ const buttonVariants = cva(
         secondary: 'bg-navy text-white hover:bg-navy-soft focus-visible:ring-navy',
         outline: 'border border-outline-variant bg-surface-card text-ink hover:bg-surface-low focus-visible:ring-brand',
         link: 'text-brand underline-offset-4 hover:underline focus-visible:ring-ring',
-        ghost: 'text-ink-muted hover:text-ink hover:bg-surface-low focus-visible:ring-brand',
+        ghost: 'text-ink-muted hover:text-ink hover:bg-surface-low focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:bg-brand-soft focus-visible:text-brand',
+        subtle: 'bg-surface-low text-ink hover:bg-input focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:bg-brand-soft focus-visible:text-brand',
         danger: 'bg-red-700 text-white hover:bg-red-800 focus-visible:ring-red-700',
       },
       size: {

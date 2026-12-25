@@ -82,7 +82,7 @@ export function EventDiscoveryPage() {
               <span className="text-base font-semibold">{formatTicketPrice(featured.ticket_price, featured.currency)}</span>
             </div>
           </div>
-          <EventCover src={featured.cover_image_url} eager className="min-h-48 md:min-h-64" />
+          <EventCover src={featured.cover_image_url} size="featured" eager className="min-h-48 md:min-h-64" />
         </section>
       ) : null}
 
