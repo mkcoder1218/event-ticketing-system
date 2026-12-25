@@ -11,6 +11,8 @@ import { ProtectedRoute } from '../../features/auth/components/ProtectedRoute';
 import { PublicOnlyRoute } from '../../features/auth/components/PublicOnlyRoute';
 import { LoginPage } from '../../features/auth/pages/LoginPage';
 import { RegisterPage } from '../../features/auth/pages/RegisterPage';
+import { DoorStaffCheckInPage } from '../../features/checkins/pages/DoorStaffCheckInPage';
+import { DoorStaffProfilePage } from '../../features/checkins/pages/DoorStaffProfilePage';
 import { BrowseEventsPage } from '../../features/events/pages/BrowseEventsPage';
 import { EventDetailsPage } from '../../features/events/pages/EventDetailsPage';
 import { EventDiscoveryPage } from '../../features/events/pages/EventDiscoveryPage';
@@ -126,21 +128,11 @@ export function AppRouter() {
         <Route element={<AuthenticatedLayout />}>
           <Route
             path="/door-staff/check-in"
-            element={
-              <RolePlaceholderPage
-                title="Door Staff Check-in"
-                description="Validate ticket codes and record gate admissions."
-              />
-            }
+            element={<DoorStaffCheckInPage />}
           />
           <Route
             path="/door-staff/profile"
-            element={
-              <RolePlaceholderPage
-                title="Door Staff Profile"
-                description="Review your door staff account details."
-              />
-            }
+            element={<DoorStaffProfilePage />}
           />
           <Route
             path="/door-staff/*"
