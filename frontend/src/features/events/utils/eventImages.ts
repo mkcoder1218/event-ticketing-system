@@ -2,8 +2,8 @@ export type EventImageSize = 'card' | 'featured' | 'detail';
 
 const IMAGE_LAYOUTS: Record<EventImageSize, { widths: readonly number[]; sizes: string; fallbackWidth: number }> = {
   card: {
-    widths: [320, 480, 640, 800],
-    sizes: '(min-width: 1280px) 298px, (min-width: 768px) 32vw, (min-width: 480px) 48vw, calc(100vw - 32px)',
+    widths: [160, 240, 320, 480, 640, 800],
+    sizes: '(min-width: 1280px) 298px, (min-width: 768px) 32vw, calc((100vw - 42px) / 2)',
     fallbackWidth: 480,
   },
   featured: {

@@ -23,7 +23,7 @@ export function EventGrid({ events = [], isLoading = false }: EventGridProps) {
   }, [ready]);
 
   return (
-    <div ref={grid} data-motion-region role={isLoading ? "status" : undefined} aria-busy={isLoading} aria-label={isLoading ? 'Loading upcoming events' : undefined} className="grid grid-cols-1 gap-3.5 min-[480px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
+    <div ref={grid} data-motion-region role={isLoading ? "status" : undefined} aria-busy={isLoading} aria-label={isLoading ? 'Loading upcoming events' : undefined} className="grid grid-cols-2 gap-2.5 sm:gap-3.5 md:grid-cols-3 xl:grid-cols-4">
       {isLoading
         ? Array.from({ length: 8 }, (_, index) => <EventCardSkeleton key={index} />)
         : events.map((event) => <EventCard key={event.id} event={event} />)}
