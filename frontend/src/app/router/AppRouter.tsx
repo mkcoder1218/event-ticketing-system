@@ -1,34 +1,14 @@
-import { Loader2 } from 'lucide-react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 
+import { PublicLayout } from '../layouts/PublicLayout';
 import { RootLayout } from '../layouts/RootLayout';
 import { ProtectedRoute } from '../../features/auth/components/ProtectedRoute';
 import { PublicOnlyRoute } from '../../features/auth/components/PublicOnlyRoute';
-import { useAuth } from '../../features/auth/hooks/useAuth';
 import { LoginPage } from '../../features/auth/pages/LoginPage';
 import { RegisterPage } from '../../features/auth/pages/RegisterPage';
-import { getRoleHomeRoute } from '../../features/auth/utils/roles';
-
-function HomeRedirect() {
-  const { user, isAuthenticated, isLoading } = useAuth();
-
-  if (isLoading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="flex items-center gap-2 text-sm text-slate-600">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          <span>Restoring session...</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (isAuthenticated && user) {
-    return <Navigate to={getRoleHomeRoute(user.role)} replace />;
-  }
-
-  return <Navigate to="/login" replace />;
-}
+import { BrowseEventsPage } from '../../features/events/pages/BrowseEventsPage';
+import { EventDetailsPage } from '../../features/events/pages/EventDetailsPage';
+import { EventDiscoveryPage } from '../../features/events/pages/EventDiscoveryPage';
 
 interface RolePlaceholderPageProps {
   title: string;
@@ -52,30 +32,26 @@ function RolePlaceholderPage({
 export function AppRouter() {
   return (
     <Routes>
-      <Route element={<RootLayout />}>
-        <Route path="/" element={<HomeRedirect />} />
-
-        <Route element={<PublicOnlyRoute />}>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-        </Route>
+      <Route element={<PublicLayout />}>
+        <Route path="/" element={<EventDiscoveryPage />} />
+        <Route path="/events" element={<BrowseEventsPage />} />
+        <Route path="/events/:slug" element={<EventDetailsPage />} />
 
         <Route element={<ProtectedRoute allowedRoles={['attendee']} />}>
-          <Route
-            path="/attendee/events"
-            element={
-              <RolePlaceholderPage
-                title="Attendee Events"
-                description="Placeholder for the Attendee events browsing page."
-              />
-            }
-          />
+          <Route path="/attendee/events" element={<BrowseEventsPage />} />
           <Route
             path="/attendee/*"
             element={<Navigate to="/attendee/events" replace />}
           />
         </Route>
+      </Route>
 
+      <Route element={<PublicOnlyRoute />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+      </Route>
+
+      <Route element={<RootLayout />}>
         <Route element={<ProtectedRoute allowedRoles={['organizer']} />}>
           <Route
             path="/organizer/dashboard"
@@ -107,9 +83,9 @@ export function AppRouter() {
             element={<Navigate to="/door-staff/check-in" replace />}
           />
         </Route>
-
-        <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
+
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

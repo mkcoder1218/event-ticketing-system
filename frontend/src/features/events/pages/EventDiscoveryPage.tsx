@@ -1,0 +1,232 @@
+import {
+  AlertCircle,
+  ArrowRight,
+  Calendar,
+  RefreshCw,
+  Search,
+} from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+
+import { EventCard } from '../components/EventCard';
+import { EventCardSkeleton } from '../components/EventCardSkeleton';
+import { usePublishedEvents } from '../hooks/usePublishedEvents';
+import {
+  formatEventShortDateTime,
+  formatTicketPrice,
+} from '../utils/formatters';
+
+export function EventDiscoveryPage() {
+  const navigate = useNavigate();
+  const [searchQuery, setSearchQuery] = useState('');
+  const { data: events, isLoading, isError, error, refetch } =
+    usePublishedEvents();
+
+  const featuredEvent = events && events.length > 0 ? events[0] : null;
+  const upcomingEvents = events ? events.slice(1, 7) : [];
+
+  function handleSearchSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const trimmed = searchQuery.trim();
+    if (trimmed) {
+      navigate(`/events?q=${encodeURIComponent(trimmed)}`);
+      return;
+    }
+    navigate('/events');
+  }
+
+  return (
+    <main className="flex-1">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-12 pb-10 sm:pt-14 sm:pb-12">
+        <div className="max-w-3xl flex flex-col gap-5">
+          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-ink text-balance leading-[1.12]">
+            Curated live experiences, from intimate halls to global forums.
+          </h1>
+          <p className="text-base sm:text-lg text-ink-muted max-w-2xl">
+            Discover concerts, conferences, cultural gatherings, and live
+            screenings with instant digital admission.
+          </p>
+        </div>
+
+        <form
+          onSubmit={handleSearchSubmit}
+          className="mt-8 bg-surface-card border border-outline-variant rounded-lg p-2 shadow-xs flex flex-col sm:flex-row gap-2 items-stretch sm:items-center"
+        >
+          <div className="relative flex-1 flex items-center">
+            <Search
+              className="w-4 h-4 text-ink-muted absolute left-3.5 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search published events by title or venue"
+              aria-label="Search published events"
+              className="w-full pl-10 pr-4 py-2.5 border-0 bg-transparent text-ink placeholder:text-slate-400 text-sm focus:outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            className="px-5 py-2.5 rounded-lg bg-brand text-white hover:bg-brand-hover text-sm font-medium transition-colors duration-120 cursor-pointer shrink-0"
+          >
+            Search Events
+          </button>
+        </form>
+      </section>
+
+      {isLoading ? (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-16 space-y-12">
+          <div className="h-64 rounded-xl bg-slate-200 animate-pulse" />
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {Array.from({ length: 3 }).map((_, index) => (
+              <EventCardSkeleton key={index} />
+            ))}
+          </div>
+        </section>
+      ) : isError ? (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-16">
+          <div
+            role="alert"
+            className="rounded-xl border border-[#FCA5A5] bg-[#FEE2E2] p-6 text-[#7F1D1D] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            <div className="flex items-start gap-3">
+              <AlertCircle
+                className="w-5 h-5 mt-0.5 shrink-0"
+                aria-hidden="true"
+              />
+              <div>
+                <h2 className="text-sm font-semibold">
+                  Unable to load events
+                </h2>
+                <p className="text-sm mt-0.5">{error.message}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-xs font-medium text-[#7F1D1D] border border-[#FCA5A5] hover:bg-rose-50 cursor-pointer shrink-0"
+            >
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Retry</span>
+            </button>
+          </div>
+        </section>
+      ) : !featuredEvent ? (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-16">
+          <div className="rounded-xl border border-outline-variant bg-surface-card p-10 text-center flex flex-col items-center gap-3">
+            <Calendar className="w-8 h-8 text-ink-muted" aria-hidden="true" />
+            <h2 className="text-lg font-semibold text-ink">
+              No published events yet
+            </h2>
+            <p className="text-sm text-ink-muted max-w-md">
+              Check back soon for upcoming concerts, conferences, and live
+              gatherings.
+            </p>
+          </div>
+        </section>
+      ) : (
+        <>
+          <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-14">
+            <div className="bg-navy text-white rounded-xl overflow-hidden border border-navy-soft shadow-xs p-8 lg:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              <div className="lg:col-span-7 flex flex-col gap-4">
+                <div className="flex items-center gap-2.5">
+                  <span className="px-2.5 py-1 rounded bg-brand-hover text-white text-xs font-semibold uppercase tracking-wider">
+                    Featured
+                  </span>
+                  <span className="text-xs font-medium text-slate-300">
+                    Presented by {featuredEvent.organizer_username}
+                  </span>
+                </div>
+                <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-white text-balance">
+                  {featuredEvent.title}
+                </h2>
+                <p className="text-sm sm:text-base text-slate-300 line-clamp-3 max-w-2xl">
+                  {featuredEvent.description}
+                </p>
+              </div>
+
+              <div className="lg:col-span-5 flex flex-col gap-5 lg:border-l lg:border-navy-soft lg:pl-8">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      Date &amp; Time
+                    </span>
+                    <span className="text-sm text-white tabular-nums">
+                      {formatEventShortDateTime(featuredEvent.starts_at)}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      Venue
+                    </span>
+                    <span className="text-sm text-white">
+                      {featuredEvent.venue_name}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 pt-4 border-t border-navy-soft">
+                  <div className="flex flex-col">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      Ticket price
+                    </span>
+                    <span className="text-2xl font-semibold text-white tabular-nums">
+                      {formatTicketPrice(
+                        featuredEvent.ticket_price,
+                        featuredEvent.currency,
+                      )}
+                    </span>
+                  </div>
+                  <Link
+                    to={`/events/${featuredEvent.slug}`}
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-brand-hover text-white hover:bg-brand text-sm font-medium transition-colors duration-120"
+                  >
+                    <span>View Details</span>
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-16">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+              <div>
+                <h2 className="text-2xl font-semibold tracking-tight text-ink">
+                  Upcoming Events
+                </h2>
+                <p className="text-sm text-ink-muted mt-1">
+                  Published events currently open for discovery.
+                </p>
+              </div>
+              <Link
+                to="/events"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-brand hover:underline"
+              >
+                <span>Browse all events ({events?.length ?? 0})</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </Link>
+            </div>
+
+            {upcomingEvents.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {upcomingEvents.map((event) => (
+                  <EventCard key={event.id} event={event} />
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-lg border border-outline-variant bg-surface-card p-6 text-sm text-ink-muted">
+                All currently published events are highlighted above.{' '}
+                <Link to="/events" className="text-brand font-medium hover:underline">
+                  View directory
+                </Link>
+                .
+              </div>
+            )}
+          </section>
+        </>
+      )}
+    </main>
+  );
+}
