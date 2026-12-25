@@ -10,9 +10,7 @@ export function EventsFooter() {
             <span className="w-8 h-8 rounded-lg bg-brand-hover text-white flex items-center justify-center">
               <Ticket className="w-4 h-4" aria-hidden="true" />
             </span>
-            <span className="text-lg font-semibold tracking-tight">
-              Eventra
-            </span>
+            <span className="text-lg font-semibold tracking-tight">Event SHU</span>
           </div>
           <p className="text-sm text-slate-300 max-w-sm">
             Ticketing infrastructure for cultural institutions, independent
