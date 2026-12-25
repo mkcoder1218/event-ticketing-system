@@ -4,10 +4,14 @@ import {
   Calendar,
   RefreshCw,
   Search,
+  ShieldCheck,
+  Ticket,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
+import { useAuth } from '../../auth/hooks/useAuth';
+import { getRoleHomeRoute } from '../../auth/utils/roles';
 import { EventCard } from '../components/EventCard';
 import { EventCardSkeleton } from '../components/EventCardSkeleton';
 import { usePublishedEvents } from '../hooks/usePublishedEvents';
@@ -18,6 +22,7 @@ import {
 
 export function EventDiscoveryPage() {
   const navigate = useNavigate();
+  const { user, isAuthenticated } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const { data: events, isLoading, isError, error, refetch } =
     usePublishedEvents();
@@ -46,6 +51,30 @@ export function EventDiscoveryPage() {
             Discover concerts, conferences, cultural gatherings, and live
             screenings with instant digital admission.
           </p>
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <Link
+              to="/events"
+              className="inline-flex items-center gap-2 rounded-lg bg-brand px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-hover transition-colors duration-120"
+            >
+              <span>Browse Events</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
+            {isAuthenticated && user ? (
+              <Link
+                to={getRoleHomeRoute(user.role)}
+                className="inline-flex items-center gap-2 rounded-lg border border-outline-variant bg-surface-card px-5 py-2.5 text-sm font-medium text-ink hover:bg-surface-low transition-colors duration-120"
+              >
+                <span>Open Workspace</span>
+              </Link>
+            ) : (
+              <Link
+                to="/register"
+                className="inline-flex items-center gap-2 rounded-lg border border-outline-variant bg-surface-card px-5 py-2.5 text-sm font-medium text-ink hover:bg-surface-low transition-colors duration-120"
+              >
+                <span>Create Attendee Account</span>
+              </Link>
+            )}
+          </div>
         </div>
 
         <form
@@ -227,6 +256,58 @@ export function EventDiscoveryPage() {
           </section>
         </>
       )}
+
+      <section className="border-t border-outline-variant bg-surface-card">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14">
+          <div className="max-w-2xl mb-8">
+            <h2 className="text-2xl font-semibold tracking-tight text-ink">
+              Built for every stage of live admission
+            </h2>
+            <p className="text-sm text-ink-muted mt-1">
+              From event discovery to digital ticket issuance and single-use
+              gate verification.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="rounded-xl border border-outline-variant bg-surface p-6 flex flex-col gap-3">
+              <span className="w-9 h-9 rounded-lg bg-brand-soft text-brand flex items-center justify-center">
+                <Search className="w-4 h-4" aria-hidden="true" />
+              </span>
+              <h3 className="text-base font-semibold text-ink">
+                Discover Published Events
+              </h3>
+              <p className="text-sm text-ink-muted">
+                Browse verified schedules, venues, and transparent ticket
+                pricing before committing.
+              </p>
+            </div>
+            <div className="rounded-xl border border-outline-variant bg-surface p-6 flex flex-col gap-3">
+              <span className="w-9 h-9 rounded-lg bg-brand-soft text-brand flex items-center justify-center">
+                <Ticket className="w-4 h-4" aria-hidden="true" />
+              </span>
+              <h3 className="text-base font-semibold text-ink">
+                Atomic Ticket Issuance
+              </h3>
+              <p className="text-sm text-ink-muted">
+                Purchases enforce server-authoritative pricing and capacity
+                locks so events never oversell.
+              </p>
+            </div>
+            <div className="rounded-xl border border-outline-variant bg-surface p-6 flex flex-col gap-3">
+              <span className="w-9 h-9 rounded-lg bg-brand-soft text-brand flex items-center justify-center">
+                <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+              </span>
+              <h3 className="text-base font-semibold text-ink">
+                Single-Use Gate Check-in
+              </h3>
+              <p className="text-sm text-ink-muted">
+                Door staff validate unique ticket codes with atomic one-time
+                admission enforcement.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
   );
 }
