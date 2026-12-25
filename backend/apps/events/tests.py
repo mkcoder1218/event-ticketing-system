@@ -2,8 +2,11 @@
 from datetime import timedelta
 from decimal import Decimal
 
+from io import StringIO
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
@@ -724,3 +727,21 @@ class EventCapacityUpdateTests(APITestCase):
 
         self.cancelled_event.refresh_from_db()
         self.assertEqual(self.cancelled_event.title, "Cancelled Capacity Event")
+
+
+class SeedSampleDataCommandTests(TestCase):
+    def test_seed_sample_data_is_idempotent_and_creates_published_events(self):
+        call_command("seed_sample_data", stdout=StringIO())
+        first_event_count = Event.objects.count()
+        published_count = Event.objects.filter(
+            status=Event.Status.PUBLISHED
+        ).count()
+
+        self.assertEqual(first_event_count, 7)
+        self.assertEqual(published_count, 6)
+        self.assertTrue(User.objects.filter(username="demo_organizer").exists())
+        self.assertTrue(User.objects.filter(username="demo_attendee").exists())
+        self.assertTrue(User.objects.filter(username="demo_door_staff").exists())
+
+        call_command("seed_sample_data", stdout=StringIO())
+        self.assertEqual(Event.objects.count(), first_event_count)
