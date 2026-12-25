@@ -14,6 +14,11 @@ import { RegisterPage } from '../../features/auth/pages/RegisterPage';
 import { BrowseEventsPage } from '../../features/events/pages/BrowseEventsPage';
 import { EventDetailsPage } from '../../features/events/pages/EventDetailsPage';
 import { EventDiscoveryPage } from '../../features/events/pages/EventDiscoveryPage';
+import { CreateEventPage } from '../../features/organizer/pages/CreateEventPage';
+import { EditEventPage } from '../../features/organizer/pages/EditEventPage';
+import { OrganizerDashboardPage } from '../../features/organizer/pages/OrganizerDashboardPage';
+import { OrganizerEventsPage } from '../../features/organizer/pages/OrganizerEventsPage';
+import { OrganizerProfilePage } from '../../features/organizer/pages/OrganizerProfilePage';
 import { CheckoutPage } from '../../features/purchases/pages/CheckoutPage';
 import { MyTicketsPage } from '../../features/tickets/pages/MyTicketsPage';
 import { TicketDetailPage } from '../../features/tickets/pages/TicketDetailPage';
@@ -92,39 +97,23 @@ export function AppRouter() {
         <Route element={<AuthenticatedLayout />}>
           <Route
             path="/organizer/dashboard"
-            element={
-              <RolePlaceholderPage
-                title="Organizer Dashboard"
-                description="Overview of your published events and capacity."
-              />
-            }
+            element={<OrganizerDashboardPage />}
           />
           <Route
             path="/organizer/events"
-            element={
-              <RolePlaceholderPage
-                title="My Events"
-                description="Manage draft, published, and cancelled events."
-              />
-            }
+            element={<OrganizerEventsPage />}
           />
           <Route
             path="/organizer/events/new"
-            element={
-              <RolePlaceholderPage
-                title="Create Event"
-                description="Create a new draft event for publication."
-              />
-            }
+            element={<CreateEventPage />}
+          />
+          <Route
+            path="/organizer/events/:slug/edit"
+            element={<EditEventPage />}
           />
           <Route
             path="/organizer/profile"
-            element={
-              <RolePlaceholderPage
-                title="Organizer Profile"
-                description="Review your organizer account details."
-              />
-            }
+            element={<OrganizerProfilePage />}
           />
           <Route
             path="/organizer/*"

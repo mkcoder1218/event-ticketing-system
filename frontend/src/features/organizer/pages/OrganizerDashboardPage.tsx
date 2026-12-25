@@ -1,0 +1,244 @@
+import {
+  Calendar,
+  CheckCircle2,
+  CreditCard,
+  PlusCircle,
+  QrCode,
+  Ticket,
+  Users,
+} from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+
+import { Badge, type BadgeVariant } from '../../../components/ui/Badge';
+import { Button } from '../../../components/ui/Button';
+import { Card, CardContent, CardHeader } from '../../../components/ui/Card';
+import { EmptyState } from '../../../components/ui/EmptyState';
+import { ErrorState } from '../../../components/ui/ErrorState';
+import { PageHeader } from '../../../components/ui/PageHeader';
+import { Skeleton } from '../../../components/ui/Skeleton';
+import { Toast } from '../../../components/ui/Toast';
+import { useAuth } from '../../auth/hooks/useAuth';
+import type { EventStatus } from '../../events/types';
+import {
+  formatEventDate,
+  formatTicketPrice,
+} from '../../events/utils/formatters';
+import { useMyEvents } from '../hooks/useOrganizerEvents';
+
+const STATUS_BADGE: Record<EventStatus, BadgeVariant> = {
+  published: 'success',
+  draft: 'warning',
+  cancelled: 'danger',
+};
+
+export function OrganizerDashboardPage() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const { data: events, isLoading, isError, error, refetch } = useMyEvents();
+
+  const totalEvents = events?.length ?? 0;
+  const publishedCount =
+    events?.filter((e) => e.status === 'published').length ?? 0;
+  const draftCount = events?.filter((e) => e.status === 'draft').length ?? 0;
+  const cancelledCount =
+    events?.filter((e) => e.status === 'cancelled').length ?? 0;
+  const totalCapacity =
+    events?.reduce((sum, event) => sum + event.ticket_quantity, 0) ?? 0;
+  const recentEvents = events?.slice(0, 5) ?? [];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={`Welcome back${user?.first_name ? `, ${user.first_name}` : ''}`}
+        description="Manage your event catalog and monitor configured capacity."
+        actions={
+          <Button
+            onClick={() => navigate('/organizer/events/new')}
+            leftIcon={<PlusCircle className="w-4 h-4" aria-hidden="true" />}
+          >
+            Create Event
+          </Button>
+        }
+      />
+
+      {isLoading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <Card key={index}>
+              <CardContent className="space-y-3">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-8 w-16" />
+                <Skeleton className="h-3.5 w-32" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : isError ? (
+        <ErrorState
+          title="Unable to load organizer dashboard"
+          message={error.message}
+          onRetry={() => void refetch()}
+        />
+      ) : (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <Card>
+              <CardContent className="space-y-2">
+                <div className="flex items-center justify-between text-ink-muted">
+                  <span className="text-xs font-medium">Total Events</span>
+                  <Calendar className="w-4 h-4" aria-hidden="true" />
+                </div>
+                <div className="text-2xl font-bold text-ink tabular-nums">
+                  {totalEvents}
+                </div>
+                <p className="text-xs text-ink-muted tabular-nums">
+                  {publishedCount} published · {draftCount} drafts ·{' '}
+                  {cancelledCount} cancelled
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="space-y-2">
+                <div className="flex items-center justify-between text-ink-muted">
+                  <span className="text-xs font-medium">
+                    Configured Capacity
+                  </span>
+                  <Users className="w-4 h-4" aria-hidden="true" />
+                </div>
+                <div className="text-2xl font-bold text-ink tabular-nums">
+                  {totalCapacity.toLocaleString('en-US')}
+                </div>
+                <p className="text-xs text-ink-muted">
+                  Across all owned events
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="space-y-2">
+                <div className="flex items-center justify-between text-ink-muted">
+                  <span className="text-xs font-medium">
+                    Tickets Sold &amp; Revenue
+                  </span>
+                  <CreditCard className="w-4 h-4" aria-hidden="true" />
+                </div>
+                <div className="text-sm font-semibold text-ink">
+                  Unavailable
+                </div>
+                <p className="text-xs text-ink-muted">
+                  Backend organizer sales metrics endpoint is not yet exposed.
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="space-y-2">
+                <div className="flex items-center justify-between text-ink-muted">
+                  <span className="text-xs font-medium">Check-In Activity</span>
+                  <QrCode className="w-4 h-4" aria-hidden="true" />
+                </div>
+                <div className="text-sm font-semibold text-ink">
+                  Unavailable
+                </div>
+                <p className="text-xs text-ink-muted">
+                  Backend organizer check-in summary endpoint is not yet
+                  exposed.
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+
+          <Toast
+            variant="info"
+            message="Event counts and configured capacities are live from GET /api/events/mine/. Organizer sales revenue and check-in activity require dedicated backend reporting endpoints."
+          />
+
+          <Card>
+            <CardHeader className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CheckCircle2
+                  className="w-4 h-4 text-brand"
+                  aria-hidden="true"
+                />
+                <h2 className="text-base font-semibold text-ink">
+                  Recent Events
+                </h2>
+              </div>
+              <Link
+                to="/organizer/events"
+                className="text-xs font-medium text-brand hover:underline"
+              >
+                View all events
+              </Link>
+            </CardHeader>
+
+            {recentEvents.length === 0 ? (
+              <CardContent>
+                <EmptyState
+                  icon={<Ticket className="w-5 h-5" aria-hidden="true" />}
+                  title="No events created yet"
+                  description="Create your first draft event to configure venue, pricing, and capacity."
+                  action={
+                    <Button onClick={() => navigate('/organizer/events/new')}>
+                      Create Event
+                    </Button>
+                  }
+                />
+              </CardContent>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-outline-variant bg-surface-low text-xs font-medium text-ink-muted">
+                    <tr>
+                      <th className="px-6 py-3">Event</th>
+                      <th className="px-6 py-3">Date</th>
+                      <th className="px-6 py-3">Status</th>
+                      <th className="px-6 py-3">Price</th>
+                      <th className="px-6 py-3">Capacity</th>
+                      <th className="px-6 py-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-outline-variant">
+                    {recentEvents.map((event) => (
+                      <tr key={event.id} className="hover:bg-surface-low/50">
+                        <td className="px-6 py-3.5 font-medium text-ink">
+                          {event.title}
+                        </td>
+                        <td className="px-6 py-3.5 text-ink-muted tabular-nums">
+                          {formatEventDate(event.starts_at)}
+                        </td>
+                        <td className="px-6 py-3.5">
+                          <Badge variant={STATUS_BADGE[event.status]}>
+                            <span className="capitalize">{event.status}</span>
+                          </Badge>
+                        </td>
+                        <td className="px-6 py-3.5 text-ink tabular-nums">
+                          {formatTicketPrice(
+                            event.ticket_price,
+                            event.currency,
+                          )}
+                        </td>
+                        <td className="px-6 py-3.5 text-ink-muted tabular-nums">
+                          {event.ticket_quantity}
+                        </td>
+                        <td className="px-6 py-3.5 text-right">
+                          <Link
+                            to={`/organizer/events/${event.slug}/edit`}
+                            className="text-xs font-medium text-brand hover:underline"
+                          >
+                            {event.status === 'cancelled' ? 'View' : 'Manage'}
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}
