@@ -1,7 +1,6 @@
 .venv/
 __pycache__/
 *.py[cod]
-.env
 *.sqlite3
 .pytest_cache/
 .coverage
@@ -11,3 +10,4 @@ dist/
 frontend/.env
 backend/staticfiles/
 stitch_eventra_ticketing_platform_ui_ux.zip
+config.bat
