@@ -50,7 +50,7 @@ export function LoginForm({ registered, onSuccess, onRegister }: LoginFormProps)
       {registered && <Toast variant="success" message="Account created successfully. Sign in to continue." />}
       {formError && <Toast variant="danger" message={formError} />}
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
-        <Input autoFocus label="Username" autoComplete="username" placeholder="Enter your username" error={errors.username?.message} disabled={isSubmitting} {...register('username')} />
+        <Input label="Username" autoComplete="username" placeholder="Enter your username" error={errors.username?.message} disabled={isSubmitting} {...register('username')} />
         <PasswordInput label="Password" autoComplete="current-password" placeholder="Enter your password" error={errors.password?.message} disabled={isSubmitting} {...register('password')} />
         <Button type="submit" isLoading={isSubmitting} className="mt-1 w-full">{isSubmitting ? 'Signing in...' : 'Sign in'}</Button>
       </form>

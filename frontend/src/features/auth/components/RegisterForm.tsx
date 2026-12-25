@@ -61,7 +61,7 @@ export function RegisterForm({ onSuccess, onSignIn }: RegisterFormProps) {
       {formError && <Toast variant="danger" message={formError} />}
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-3.5">
         <div className="grid grid-cols-2 gap-3">
-          <Input autoFocus label="First name" autoComplete="given-name" placeholder="First name" error={errors.first_name?.message} disabled={isSubmitting} {...register('first_name')} />
+          <Input label="First name" autoComplete="given-name" placeholder="First name" error={errors.first_name?.message} disabled={isSubmitting} {...register('first_name')} />
           <Input label="Last name" autoComplete="family-name" placeholder="Last name" error={errors.last_name?.message} disabled={isSubmitting} {...register('last_name')} />
         </div>
         <Input label="Username" autoComplete="username" placeholder="Choose a username" error={errors.username?.message} disabled={isSubmitting} {...register('username')} />

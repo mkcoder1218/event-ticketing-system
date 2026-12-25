@@ -25,7 +25,7 @@ export function AuthDialog({ mode }: { mode: AuthMode }) {
 
   useEffect(() => {
     if (!closing) return;
-    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 230;
+    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : window.matchMedia('(max-width: 767px)').matches ? 330 : 230;
     const timeout = window.setTimeout(() => {
       navigate(authReturnPath(background), { replace: true, state: background?.state });
     }, duration);
@@ -44,6 +44,7 @@ export function AuthDialog({ mode }: { mode: AuthMode }) {
 
   return (
     <Modal
+      mobileDrawer
       isOpen={!closing}
       onClose={() => { active.current = false; setClosing(true); }}
       onCloseAutoFocus={(event) => {

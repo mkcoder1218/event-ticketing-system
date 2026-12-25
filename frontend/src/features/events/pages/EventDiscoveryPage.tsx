@@ -2,6 +2,7 @@ import { ArrowRight, CalendarDays, MapPin } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
+import { PageHeader } from '../../../components/ui/PageHeader';
 import { Button } from '../../../components/ui/Button';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { ErrorState } from '../../../components/ui/ErrorState';
@@ -46,22 +47,17 @@ export function EventDiscoveryPage() {
 
   return (
     <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-12 pt-7 sm:px-6 sm:pt-9">
-      <div className="mb-5 flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">Discover events</h1>
-          <p className="mt-2 text-base text-ink-muted">Find upcoming events and book your tickets.</p>
-        </div>
-        <form onSubmit={handleSearch} className="flex w-full items-stretch gap-2 lg:max-w-md">
-          <SearchInput
-            value={searchQuery}
-            onValueChange={setSearchQuery}
-            placeholder="Search events or venues"
-            ariaLabel="Search events"
-            className="flex-1"
-          />
-          <Button type="submit" size="lg">Search</Button>
-        </form>
-      </div>
+      <PageHeader
+        variant="public"
+        title="Discover events"
+        description="Find upcoming events and book your tickets."
+        actions={
+          <form onSubmit={handleSearch} className="flex w-full items-stretch gap-2">
+            <SearchInput value={searchQuery} onValueChange={setSearchQuery} placeholder="Search events or venues" ariaLabel="Search events" className="flex-1" />
+            <Button type="submit" size="lg">Search</Button>
+          </form>
+        }
+      />
 
       {isLoading ? <FeaturedEventSkeleton /> : featured ? (
         <FeaturedEventFrame ref={featuredRef} media={<EventCover src={featured.cover_image_url} size="featured" eager className="absolute inset-0" />}>

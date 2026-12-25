@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { blurReveal } from '../../../components/motion/blurReveal';
+import { cn } from '../../../lib/utils';
 import type { PublicEvent } from '../types';
 import { EventCard } from './EventCard';
 import { EventCardSkeleton } from './EventCardSkeleton';
@@ -7,9 +8,10 @@ import { EventCardSkeleton } from './EventCardSkeleton';
 interface EventGridProps {
   events?: PublicEvent[];
   isLoading?: boolean;
+  layout?: 'full' | 'sidebar';
 }
 
-export function EventGrid({ events = [], isLoading = false }: EventGridProps) {
+export function EventGrid({ events = [], isLoading = false, layout = 'full' }: EventGridProps) {
   const grid = useRef<HTMLDivElement>(null);
   const ready = !isLoading && events.length > 0;
 
@@ -23,7 +25,7 @@ export function EventGrid({ events = [], isLoading = false }: EventGridProps) {
   }, [ready]);
 
   return (
-    <div ref={grid} data-motion-region role={isLoading ? "status" : undefined} aria-busy={isLoading} aria-label={isLoading ? 'Loading upcoming events' : undefined} className="grid grid-cols-2 gap-2.5 sm:gap-3.5 md:grid-cols-3 xl:grid-cols-4">
+    <div ref={grid} data-motion-region role={isLoading ? "status" : undefined} aria-busy={isLoading} aria-label={isLoading ? 'Loading upcoming events' : undefined} className={cn("grid grid-cols-2 gap-2.5 sm:gap-3.5 md:grid-cols-3", layout === "sidebar" ? "lg:grid-cols-2 xl:grid-cols-3" : "xl:grid-cols-4")}>
       {isLoading
         ? Array.from({ length: 8 }, (_, index) => <EventCardSkeleton key={index} />)
         : events.map((event) => <EventCard key={event.id} event={event} />)}

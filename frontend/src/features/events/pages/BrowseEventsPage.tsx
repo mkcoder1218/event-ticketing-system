@@ -1,167 +1,94 @@
-import { Button } from '../../../components/ui/Button';
-import { SearchInput } from '../../../components/ui/SearchInput';
-import { AlertCircle, ArrowUpDown, CalendarX2, RefreshCw } from 'lucide-react';
+import { ArrowUpDown, CalendarX2, SlidersHorizontal } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-
-import { Select, type SelectOption } from '../../../components/ui/Select';
+import { Button } from '../../../components/ui/Button';
+import { EmptyState } from '../../../components/ui/EmptyState';
+import { ErrorState } from '../../../components/ui/ErrorState';
+import { PageHeader } from '../../../components/ui/PageHeader';
+import { SearchInput } from '../../../components/ui/SearchInput';
+import { Select } from '../../../components/ui/Select';
+import { Sheet } from '../../../components/ui/Sheet';
+import { EventFilters } from '../components/EventFilters';
 import { EventGrid } from '../components/EventGrid';
 import { usePublishedEvents } from '../hooks/usePublishedEvents';
-
-type SortOption = 'soonest' | 'newest' | 'price_asc' | 'price_desc';
-
-const SORT_OPTIONS: readonly SelectOption[] = [
-  { value: 'soonest', label: 'Sort: Upcoming soonest' },
-  { value: 'newest', label: 'Sort: Recently added' },
-  { value: 'price_asc', label: 'Sort: Price low to high' },
-  { value: 'price_desc', label: 'Sort: Price high to low' },
-];
+import { countEventFilters, EMPTY_EVENT_FILTERS, EVENT_SORT_OPTIONS, filterAndSortEvents, readEventFilters, writeEventFilters, type EventBrowseFilters, type EventSort } from '../utils/eventBrowseFilters';
 
 export function BrowseEventsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const query = searchParams.get('q') ?? '';
-  const [sortBy, setSortBy] = useState<SortOption>('soonest');
-  const { data: events, isLoading, isError, error, refetch } =
-    usePublishedEvents();
+  const requestedSort = searchParams.get('sort');
+  const sortBy = EVENT_SORT_OPTIONS.some((option) => option.value === requestedSort) ? requestedSort as EventSort : 'soonest';
+  const filters = useMemo(() => readEventFilters(searchParams), [searchParams]);
+  const { data: events, isLoading, isError, error, refetch } = usePublishedEvents();
 
-  const filteredAndSortedEvents = useMemo(() => {
-    if (!events) {
-      return [];
-    }
+  const options = useMemo(() => {
+    const sortedUnique = (values: string[]) => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    return {
+      categories: sortedUnique((events ?? []).map((event) => event.category ?? '')),
+      venues: sortedUnique((events ?? []).map((event) => event.venue_name)),
+      currencies: sortedUnique((events ?? []).map((event) => event.currency)),
+    };
+  }, [events]);
 
-    const normalized = query.trim().toLowerCase();
-    const filtered = normalized
-      ? events.filter((event) => {
-          return (
-            event.title.toLowerCase().includes(normalized) ||
-            event.venue_name.toLowerCase().includes(normalized) ||
-            event.venue_address.toLowerCase().includes(normalized) ||
-            event.description.toLowerCase().includes(normalized)
-          );
-        })
-      : [...events];
+  const results = useMemo(() => filterAndSortEvents(events ?? [], query, filters, sortBy), [events, query, filters, sortBy]);
+  const activeCount = countEventFilters(filters);
+  const hasSearch = Boolean(query.trim());
 
-    filtered.sort((a, b) => {
-      if (sortBy === 'soonest') {
-        return (
-          new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime()
-        );
-      }
-      if (sortBy === 'price_asc') {
-        return (
-          Number.parseFloat(a.ticket_price) -
-          Number.parseFloat(b.ticket_price)
-        );
-      }
-      if (sortBy === 'price_desc') {
-        return (
-          Number.parseFloat(b.ticket_price) -
-          Number.parseFloat(a.ticket_price)
-        );
-      }
-      return (
-        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-      );
-    });
-
-    return filtered;
-  }, [events, query, sortBy]);
-
-  function handleQueryChange(nextValue: string) {
-    if (nextValue.trim()) {
-      setSearchParams({ q: nextValue }, { replace: true });
-      return;
-    }
-    setSearchParams({}, { replace: true });
+  function updateParam(key: string, value: string) {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value) next.set(key, value); else next.delete(key);
+      return next;
+    }, { replace: true });
   }
 
+  function updateFilters(next: EventBrowseFilters) {
+    setSearchParams((current) => writeEventFilters(current, next), { replace: true });
+  }
+
+  function clearSearchAndFilters() {
+    setSearchParams((current) => {
+      const next = writeEventFilters(current, EMPTY_EVENT_FILTERS);
+      next.delete('q');
+      return next;
+    }, { replace: true });
+  }
+
+  const filterPanel = <EventFilters {...options} filters={filters} activeCount={activeCount} isLoading={isLoading} onChange={updateFilters} onClear={() => updateFilters(EMPTY_EVENT_FILTERS)} />;
+
   return (
-    <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-10">
-      <div className="flex flex-col gap-2 mb-8">
-        <h1 className="text-3xl font-bold tracking-tight text-ink">
-          Browse events
-        </h1>
-        <p className="text-sm text-ink-muted">
-          Search upcoming events by title, venue, or description.
-        </p>
-      </div>
+    <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-12 pt-5 sm:px-6 sm:pt-8">
+      <PageHeader variant="public" title="Browse events" description="Explore upcoming events by category, venue, date and ticket price." actions={
+        <SearchInput value={query} onValueChange={(value) => updateParam('q', value)} placeholder="Search events, venues or categories" ariaLabel="Search events" />
+      } />
 
-      <div className="mb-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-        <SearchInput
-          value={query}
-          onValueChange={handleQueryChange}
-          placeholder="Filter events by title, venue, or address..."
-          ariaLabel="Filter published events"
-          className="flex-1"
-        />
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[244px_minmax(0,1fr)] lg:gap-7">
+        <aside aria-label="Event filters" className="hidden lg:block">
+          <div className="sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain rounded-xl bg-surface-card p-5 shadow-xs">{filterPanel}</div>
+        </aside>
 
-        <div className="flex items-center">
-          <Select
-            id="events-sort"
-            ariaLabel="Sort events"
-            value={sortBy}
-            options={SORT_OPTIONS}
-            leftIcon={<ArrowUpDown className="w-3.5 h-3.5" aria-hidden="true" />}
-            onChange={(nextValue) => setSortBy(nextValue as SortOption)}
-            className="w-full sm:w-56"
-          />
-        </div>
-      </div>
-
-      {isLoading ? (
-        <EventGrid isLoading />
-      ) : isError ? (
-        <div
-          role="alert"
-          className="rounded-xl border border-[#FCA5A5] bg-[#FEE2E2] p-6 text-[#7F1D1D] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-        >
-          <div className="flex items-start gap-3">
-            <AlertCircle
-              className="w-5 h-5 mt-0.5 shrink-0"
-              aria-hidden="true"
-            />
-            <div>
-              <h2 className="text-sm font-semibold">
-                Failed to load published events
-              </h2>
-              <p className="text-sm mt-0.5">{error.message}</p>
+        <section aria-label="Event results" className="min-w-0">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <p aria-live="polite" className="text-sm font-medium text-ink-muted">{isLoading ? 'Loading events…' : `${results.length} ${results.length === 1 ? 'event' : 'events'} found`}</p>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <Sheet open={filtersOpen} onOpenChange={setFiltersOpen} title="Filter events" closeLabel="Close filters" desktopBreakpoint={1024} trigger={
+                <Button variant="subtle" className="lg:hidden" leftIcon={<SlidersHorizontal className="size-4" aria-hidden="true" />}>Filters{activeCount ? ` (${activeCount})` : ''}</Button>
+              }>
+                {filterPanel}
+                <Button className="mt-6 w-full shrink-0" onClick={() => setFiltersOpen(false)}>{isLoading ? 'Show events' : `Show ${results.length} ${results.length === 1 ? 'event' : 'events'}`}</Button>
+              </Sheet>
+              <Select ariaLabel="Sort events" value={sortBy} options={EVENT_SORT_OPTIONS} leftIcon={<ArrowUpDown className="size-4" aria-hidden="true" />} onChange={(value) => updateParam('sort', value === 'soonest' ? '' : value)} className="w-40 sm:w-48" />
             </div>
           </div>
-          <Button
-            type="button"
-            onClick={() => void refetch()}
-            variant="outline" size="sm" className="border-red-200 text-red-800 hover:bg-red-50"
-          >
-            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Retry</span>
-          </Button>
-        </div>
-      ) : filteredAndSortedEvents.length === 0 ? (
-        <div className="rounded-xl border border-outline-variant bg-surface-card p-12 text-center flex flex-col items-center gap-3">
-          <CalendarX2 className="w-8 h-8 text-ink-muted" aria-hidden="true" />
-          <h2 className="text-lg font-semibold text-ink">
-            {query.trim()
-              ? 'No matching events found'
-              : 'No published events available'}
-          </h2>
-          <p className="text-sm text-ink-muted max-w-md">
-            {query.trim()
-              ? 'Try a different keyword or clear your search filter to see all published events.'
-              : 'There are no published events right now. Please check back later.'}
-          </p>
-          {query.trim() ? (
-            <Button
-              type="button"
-              onClick={() => handleQueryChange('')}
-              size="sm" className="mt-2"
-            >
-              Show all events
-            </Button>
-          ) : null}
-        </div>
-      ) : (
-        <EventGrid events={filteredAndSortedEvents} />
-      )}
+          {!filters.currency && options.currencies.length > 1 && sortBy.startsWith('price_') && <p className="mb-3 text-xs text-ink-muted">Prices are sorted within each currency.</p>}
+          {isLoading ? <EventGrid isLoading layout="sidebar" /> : isError ? (
+            <ErrorState title="Unable to load events" message={error.message} onRetry={() => void refetch()} />
+          ) : results.length === 0 ? (
+            <EmptyState icon={<CalendarX2 className="size-5" aria-hidden="true" />} title={hasSearch || activeCount ? 'No matching events' : 'No published events'} description={hasSearch || activeCount ? 'Try changing your search or filters.' : 'Check back later for new events.'} action={hasSearch || activeCount ? <Button onClick={clearSearchAndFilters}>Clear search and filters</Button> : undefined} />
+          ) : <EventGrid events={results} layout="sidebar" />}
+        </section>
+      </div>
     </main>
   );
 }
