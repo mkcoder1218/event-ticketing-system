@@ -10,6 +10,7 @@ import { blurReveal } from '../../../components/motion/blurReveal';
 import { Badge } from '../../../components/ui/Badge';
 import { EventCover } from '../components/EventCover';
 import { EventGrid } from '../components/EventGrid';
+import { FeaturedEventFrame } from '../components/FeaturedEventFrame';
 import { FeaturedEventSkeleton } from '../components/FeaturedEventSkeleton';
 import { Skeleton } from '../../../components/ui/Skeleton';
 import { isDemoEvent } from '../data/demoEvents';
@@ -63,27 +64,24 @@ export function EventDiscoveryPage() {
       </div>
 
       {isLoading ? <FeaturedEventSkeleton /> : featured ? (
-        <section ref={featuredRef} data-motion-region className="grid overflow-hidden rounded-xl bg-navy text-white md:grid-cols-2">
-          <div className="flex flex-col justify-center gap-3 p-6 sm:p-7 lg:p-8">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-medium text-slate-300">Featured event</span>
-              {isDemoEvent(featured) ? <Badge>Demo</Badge> : null}
-            </div>
-            <h2 className="text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{featured.title}</h2>
-            <p className="line-clamp-2 max-w-lg text-sm leading-relaxed text-slate-300">{featured.description}</p>
-            <div className="space-y-2 text-sm text-slate-200">
-              <p className="flex items-center gap-2"><CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />{formatEventShortDateTime(featured.starts_at)}</p>
-              <p className="flex items-center gap-2"><MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />{featured.venue_name}</p>
-            </div>
-            <div className="mt-2 flex flex-wrap items-center gap-5">
-              <Button asChild size="md"><Link to={`/events/${featured.slug}`}>
-                View event <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link></Button>
-              <span className="text-base font-semibold">{formatTicketPrice(featured.ticket_price, featured.currency)}</span>
-            </div>
+        <FeaturedEventFrame ref={featuredRef} media={<EventCover src={featured.cover_image_url} size="featured" eager className="absolute inset-0" />}>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-slate-200 md:text-sm md:text-slate-300">Featured event</span>
+            {isDemoEvent(featured) ? <Badge>Demo</Badge> : null}
           </div>
-          <EventCover src={featured.cover_image_url} size="featured" eager className="min-h-48 md:min-h-64" />
-        </section>
+          <h2 className="text-2xl font-semibold leading-tight tracking-tight md:text-3xl">{featured.title}</h2>
+          <p className="line-clamp-1 max-w-lg text-sm leading-relaxed text-slate-200 md:line-clamp-2 md:text-slate-300">{featured.description}</p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-100 md:block md:space-y-2 md:text-sm md:text-slate-200">
+            <p className="flex items-center gap-2"><CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />{formatEventShortDateTime(featured.starts_at)}</p>
+            <p className="flex items-center gap-2"><MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />{featured.venue_name}</p>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 md:gap-5">
+            <Button asChild size="md"><Link to={`/events/${featured.slug}`}>
+              View event <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link></Button>
+            <span className="text-base font-semibold">{formatTicketPrice(featured.ticket_price, featured.currency)}</span>
+          </div>
+        </FeaturedEventFrame>
       ) : null}
 
       <section className="mt-7 sm:mt-9">
