@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 
 import { Badge, type BadgeVariant } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -493,10 +493,20 @@ export function UsersAdminPage() {
                   setValue('role', nextRole as UserRole)
                 }
               />
-              <Checkbox
-                label="Grant System Administrator access (is_staff)"
-                disabled={createUserMutation.isPending}
-                {...register('is_staff')}
+              <Controller
+                control={control}
+                name="is_staff"
+                render={({ field }) => (
+                  <Checkbox
+                    label="Grant System Administrator access (is_staff)"
+                    disabled={createUserMutation.isPending}
+                    name={field.name}
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    checked={field.value}
+                    onCheckedChange={(checked) => field.onChange(checked === true)}
+                  />
+                )}
               />
             </>
           ) : null}
@@ -576,14 +586,14 @@ export function UsersAdminPage() {
           <Checkbox
             label="System Administrator (is_staff)"
             checked={editIsStaff}
-            onChange={(e) => setEditIsStaff(e.target.checked)}
+            onCheckedChange={(checked) => setEditIsStaff(checked === true)}
             disabled={updateUserMutation.isPending}
           />
 
           <Checkbox
             label="Account Active"
             checked={editIsActive}
-            onChange={(e) => setEditIsActive(e.target.checked)}
+            onCheckedChange={(checked) => setEditIsActive(checked === true)}
             disabled={updateUserMutation.isPending}
           />
 

@@ -11,6 +11,9 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate, type Location } from 'react-router-dom';
 
+import { Button } from '../../../components/ui/Button';
+import { InputControl } from '../../../components/ui/Input';
+import { Label } from '../../../components/ui/Label';
 import { ApiClientError } from '../../../lib/api/errors';
 import { useAuth } from '../hooks/useAuth';
 import { loginSchema, type LoginFormValues } from '../schemas/authSchemas';
@@ -135,19 +138,18 @@ export function LoginPage() {
             className="flex flex-col gap-4"
           >
             <div className="flex flex-col gap-1.5">
-              <label
+              <Label
                 htmlFor="login-username"
                 className="text-xs font-medium tracking-wide text-ink"
               >
                 Username
-              </label>
-              <input
+              </Label>
+              <InputControl
                 id="login-username"
                 type="text"
                 autoComplete="username"
                 placeholder="Enter your username"
                 disabled={isSubmitting}
-                className="w-full px-3.5 py-2.5 rounded-lg border border-outline-variant bg-surface-card text-sm text-ink placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:bg-surface-low"
                 {...register('username')}
               />
               {errors.username ? (
@@ -158,34 +160,34 @@ export function LoginPage() {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label
+              <Label
                 htmlFor="login-password"
                 className="text-xs font-medium tracking-wide text-ink"
               >
                 Password
-              </label>
+              </Label>
               <div className="relative flex items-center">
-                <input
+                <InputControl
                   id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   placeholder="Enter your password"
                   disabled={isSubmitting}
-                  className="w-full pl-3.5 pr-10 py-2.5 rounded-lg border border-outline-variant bg-surface-card text-sm text-ink placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:bg-surface-low"
+                  className="pr-10"
                   {...register('password')}
                 />
-                <button
+                <Button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-3 text-ink-muted hover:text-ink cursor-pointer"
+                  variant="ghost" size="icon" className="absolute right-1 size-8"
                 >
                   {showPassword ? (
                     <EyeOff className="w-4 h-4" aria-hidden="true" />
                   ) : (
                     <Eye className="w-4 h-4" aria-hidden="true" />
                   )}
-                </button>
+                </Button>
               </div>
               {errors.password ? (
                 <p className="text-[13px] text-[#B91C1C]">
@@ -194,10 +196,10 @@ export function LoginPage() {
               ) : null}
             </div>
 
-            <button
+            <Button
               type="submit"
               disabled={isSubmitting}
-              className="w-full mt-2 py-3 rounded-lg bg-brand text-white hover:bg-brand-hover text-sm font-medium transition-colors duration-120 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
+              size="lg" className="mt-2 w-full"
             >
               {isSubmitting ? (
                 <>
@@ -207,7 +209,7 @@ export function LoginPage() {
               ) : (
                 <span>Sign In</span>
               )}
-            </button>
+            </Button>
           </form>
 
           <p className="text-[13px] text-ink-muted text-center pt-3 border-t border-outline-variant">

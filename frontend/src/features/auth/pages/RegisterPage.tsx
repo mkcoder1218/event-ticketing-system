@@ -10,6 +10,9 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
 
+import { Button } from '../../../components/ui/Button';
+import { InputControl } from '../../../components/ui/Input';
+import { Label } from '../../../components/ui/Label';
 import { ApiClientError } from '../../../lib/api/errors';
 import { useAuth } from '../hooks/useAuth';
 import {
@@ -133,19 +136,18 @@ export function RegisterPage() {
             className="flex flex-col gap-4"
           >
             <div className="flex flex-col gap-1.5">
-              <label
+              <Label
                 htmlFor="register-username"
                 className="text-xs font-medium tracking-wide text-ink"
               >
                 Username
-              </label>
-              <input
+              </Label>
+              <InputControl
                 id="register-username"
                 type="text"
                 autoComplete="username"
                 placeholder="Choose a username"
                 disabled={isSubmitting}
-                className="w-full px-3.5 py-2.5 rounded-lg border border-outline-variant bg-surface-card text-sm text-ink placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:bg-surface-low"
                 {...register('username')}
               />
               {errors.username ? (
@@ -156,19 +158,18 @@ export function RegisterPage() {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label
+              <Label
                 htmlFor="register-email"
                 className="text-xs font-medium tracking-wide text-ink"
               >
                 Email address
-              </label>
-              <input
+              </Label>
+              <InputControl
                 id="register-email"
                 type="email"
                 autoComplete="email"
                 placeholder="you@example.com"
                 disabled={isSubmitting}
-                className="w-full px-3.5 py-2.5 rounded-lg border border-outline-variant bg-surface-card text-sm text-ink placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:bg-surface-low"
                 {...register('email')}
               />
               {errors.email ? (
@@ -180,19 +181,18 @@ export function RegisterPage() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
-                <label
+                <Label
                   htmlFor="register-first-name"
                   className="text-xs font-medium tracking-wide text-ink"
                 >
                   First name
-                </label>
-                <input
+                </Label>
+                <InputControl
                   id="register-first-name"
                   type="text"
                   autoComplete="given-name"
                   placeholder="First name"
                   disabled={isSubmitting}
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-outline-variant bg-surface-card text-sm text-ink placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:bg-surface-low"
                   {...register('first_name')}
                 />
                 {errors.first_name ? (
@@ -203,19 +203,18 @@ export function RegisterPage() {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label
+                <Label
                   htmlFor="register-last-name"
                   className="text-xs font-medium tracking-wide text-ink"
                 >
                   Last name
-                </label>
-                <input
+                </Label>
+                <InputControl
                   id="register-last-name"
                   type="text"
                   autoComplete="family-name"
                   placeholder="Last name"
                   disabled={isSubmitting}
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-outline-variant bg-surface-card text-sm text-ink placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:bg-surface-low"
                   {...register('last_name')}
                 />
                 {errors.last_name ? (
@@ -227,34 +226,34 @@ export function RegisterPage() {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label
+              <Label
                 htmlFor="register-password"
                 className="text-xs font-medium tracking-wide text-ink"
               >
                 Password
-              </label>
+              </Label>
               <div className="relative flex items-center">
-                <input
+                <InputControl
                   id="register-password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="new-password"
                   placeholder="At least 8 characters"
                   disabled={isSubmitting}
-                  className="w-full pl-3.5 pr-10 py-2.5 rounded-lg border border-outline-variant bg-surface-card text-sm text-ink placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:bg-surface-low"
+                  className="pr-10"
                   {...register('password')}
                 />
-                <button
+                <Button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-3 text-ink-muted hover:text-ink cursor-pointer"
+                  variant="ghost" size="icon" className="absolute right-1 size-8"
                 >
                   {showPassword ? (
                     <EyeOff className="w-4 h-4" aria-hidden="true" />
                   ) : (
                     <Eye className="w-4 h-4" aria-hidden="true" />
                   )}
-                </button>
+                </Button>
               </div>
               {errors.password ? (
                 <p className="text-[13px] text-[#B91C1C]">
@@ -264,19 +263,18 @@ export function RegisterPage() {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label
+              <Label
                 htmlFor="register-password-confirm"
                 className="text-xs font-medium tracking-wide text-ink"
               >
                 Confirm password
-              </label>
-              <input
+              </Label>
+              <InputControl
                 id="register-password-confirm"
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="new-password"
                 placeholder="Re-enter your password"
                 disabled={isSubmitting}
-                className="w-full px-3.5 py-2.5 rounded-lg border border-outline-variant bg-surface-card text-sm text-ink placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:bg-surface-low"
                 {...register('password_confirm')}
               />
               {errors.password_confirm ? (
@@ -286,10 +284,10 @@ export function RegisterPage() {
               ) : null}
             </div>
 
-            <button
+            <Button
               type="submit"
               disabled={isSubmitting}
-              className="w-full mt-2 py-3 rounded-lg bg-brand text-white hover:bg-brand-hover text-sm font-medium transition-colors duration-120 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
+              size="lg" className="mt-2 w-full"
             >
               {isSubmitting ? (
                 <>
@@ -299,7 +297,7 @@ export function RegisterPage() {
               ) : (
                 <span>Create Account</span>
               )}
-            </button>
+            </Button>
           </form>
 
           <p className="text-[13px] text-ink-muted text-center pt-3 border-t border-outline-variant">

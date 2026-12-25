@@ -1,5 +1,7 @@
+import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
-import { useEffect, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { Button } from './Button';
 
 interface ModalProps {
   isOpen: boolean;
@@ -9,68 +11,24 @@ interface ModalProps {
   children: ReactNode;
 }
 
-export function Modal({
-  isOpen,
-  onClose,
-  title,
-  description,
-  children,
-}: ModalProps) {
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
-
-  if (!isOpen) {
-    return null;
-  }
-
+export function Modal({ isOpen, onClose, title, description, children }: ModalProps) {
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-    >
-      <div
-        aria-hidden="true"
-        onClick={onClose}
-        className="fixed inset-0 bg-navy/50"
-      />
-      <div className="relative z-10 w-full max-w-md rounded-xl border border-outline-variant bg-surface-card p-6 shadow-md">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2
-              id="modal-title"
-              className="text-lg font-semibold text-ink"
-            >
-              {title}
-            </h2>
-            {description ? (
-              <p className="mt-1 text-sm text-ink-muted">{description}</p>
-            ) : null}
+    <Dialog.Root open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay data-slot="dialog-overlay" className="fixed inset-0 z-50 bg-navy/50" />
+        <Dialog.Content data-slot="dialog-content" {...(!description ? { 'aria-describedby': undefined } : {})} className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-outline-variant bg-surface-card p-6 shadow-lg outline-none">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <Dialog.Title className="text-lg font-semibold text-ink">{title}</Dialog.Title>
+              {description && <Dialog.Description className="mt-1 text-sm text-ink-muted">{description}</Dialog.Description>}
+            </div>
+            <Dialog.Close asChild>
+              <Button size="icon" variant="ghost" aria-label="Close dialog" className="size-8"><X className="size-4" aria-hidden="true" /></Button>
+            </Dialog.Close>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close dialog"
-            className="rounded-lg p-1 text-ink-muted hover:bg-surface-low hover:text-ink cursor-pointer"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </div>
-        <div className="mt-5">{children}</div>
-      </div>
-    </div>
+          <div className="mt-5">{children}</div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

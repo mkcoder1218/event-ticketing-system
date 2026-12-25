@@ -1,3 +1,4 @@
+import { RouteMotion } from '../../../components/motion/RouteMotion';
 import { Loader2 } from 'lucide-react';
 import { Navigate, Outlet } from 'react-router-dom';
 
@@ -22,5 +23,5 @@ export function PublicOnlyRoute() {
     return <Navigate to={getRoleHomeRoute(user.role)} replace />;
   }
 
-  return <Outlet />;
+  return <RouteMotion><Outlet /></RouteMotion>;
 }

@@ -44,7 +44,7 @@ export function EventsNavbar() {
           ) : (
             <>
               <Link to="/login" className="px-3 py-2 text-sm font-medium text-ink hover:text-brand">Sign in</Link>
-              <Link to="/register" className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover">Create account</Link>
+              <Button asChild><Link to="/register">Create account</Link></Button>
             </>
           )}
         </div>
@@ -53,7 +53,7 @@ export function EventsNavbar() {
         </Button>
       </div>
       {mobileOpen ? (
-        <nav aria-label="Mobile" className="space-y-2 border-t border-outline-variant px-4 py-4 md:hidden">
+        <nav data-slot="mobile-menu" aria-label="Mobile" className="space-y-2 border-t border-outline-variant px-4 py-4 md:hidden">
           {links.map(({ to, label, end }) => (
             <NavLink key={to} to={to} end={end} onClick={closeMenu} className={({ isActive }) => `block rounded-lg px-3 py-2.5 text-sm font-medium ${isActive ? 'bg-brand-soft text-brand' : 'text-ink hover:bg-surface-low'}`}>{label}</NavLink>
           ))}

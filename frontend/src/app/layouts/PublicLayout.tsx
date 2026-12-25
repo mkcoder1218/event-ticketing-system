@@ -1,3 +1,4 @@
+import { RouteMotion } from '../../components/motion/RouteMotion';
 import { Outlet } from 'react-router-dom';
 
 import { EventsFooter } from '../../features/events/components/EventsFooter';
@@ -8,7 +9,7 @@ export function PublicLayout() {
     <div className="min-h-screen bg-surface text-ink antialiased flex flex-col">
       <EventsNavbar />
       <div className="flex-1 flex flex-col">
-        <Outlet />
+        <RouteMotion><Outlet /></RouteMotion>
       </div>
       <EventsFooter />
     </div>
