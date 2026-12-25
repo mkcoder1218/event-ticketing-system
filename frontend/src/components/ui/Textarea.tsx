@@ -1,6 +1,7 @@
 import { forwardRef, useId, type TextareaHTMLAttributes } from 'react';
 import { cn } from '../../lib/utils';
 import { Label } from './Label';
+import { fieldStyles } from './fieldStyles';
 
 export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   label?: string;
@@ -25,7 +26,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
         data-slot="textarea"
         aria-invalid={error ? true : props['aria-invalid']}
         aria-describedby={description}
-        className={cn('min-h-24 resize-y w-full rounded-lg border border-outline-variant bg-surface-card px-3.5 py-2.5 text-sm text-ink outline-none transition-[color,border-color,box-shadow] placeholder:text-slate-400 focus-visible:border-brand focus-visible:ring-[3px] focus-visible:ring-brand/15 disabled:cursor-not-allowed disabled:bg-surface-low aria-invalid:border-red-700 aria-invalid:focus-visible:ring-red-700/15', className)}
+        className={cn(fieldStyles, 'min-h-24 resize-y py-3', className)}
       />
       {error ? <p id={messageId} className="text-[13px] text-red-700">{error}</p> : hint ? <p id={messageId} className="text-xs text-ink-muted">{hint}</p> : null}
     </div>

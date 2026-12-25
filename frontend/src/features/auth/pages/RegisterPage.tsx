@@ -1,16 +1,17 @@
+import { BrandMark } from '../../../components/ui/BrandMark';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   AlertCircle,
   Eye,
   EyeOff,
   Loader2,
-  Ticket,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { Button } from '../../../components/ui/Button';
+import { Card } from '../../../components/ui/Card';
 import { InputControl } from '../../../components/ui/Input';
 import { Label } from '../../../components/ui/Label';
 import { ApiClientError } from '../../../lib/api/errors';
@@ -99,15 +100,12 @@ export function RegisterPage() {
     <div className="min-h-screen bg-surface text-ink flex flex-col justify-between p-6">
       <header className="max-w-5xl w-full mx-auto flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2.5 text-ink">
-          <span className="w-8 h-8 rounded-lg bg-navy text-white flex items-center justify-center">
-            <Ticket className="w-4 h-4" aria-hidden="true" />
-          </span>
-          <span className="text-lg font-semibold tracking-tight">Eventra</span>
+          <BrandMark />
         </Link>
       </header>
 
       <main className="max-w-md w-full mx-auto my-8">
-        <section className="bg-surface-card border border-outline-variant rounded-xl p-8 shadow-xs flex flex-col gap-6">
+        <Card className="p-6 sm:p-8 flex flex-col gap-6">
           <div className="flex flex-col gap-1.5">
             <h1 className="text-[22px] leading-7 font-semibold tracking-tight text-ink">
               Create your attendee account
@@ -148,10 +146,12 @@ export function RegisterPage() {
                 autoComplete="username"
                 placeholder="Choose a username"
                 disabled={isSubmitting}
+                aria-invalid={Boolean(errors.username)}
+                aria-describedby={errors.username ? "register-username-error" : undefined}
                 {...register('username')}
               />
               {errors.username ? (
-                <p className="text-[13px] text-[#B91C1C]">
+                <p id="register-username-error" className="text-[13px] text-red-700">
                   {errors.username.message}
                 </p>
               ) : null}
@@ -170,10 +170,12 @@ export function RegisterPage() {
                 autoComplete="email"
                 placeholder="you@example.com"
                 disabled={isSubmitting}
+                aria-invalid={Boolean(errors.email)}
+                aria-describedby={errors.email ? "register-email-error" : undefined}
                 {...register('email')}
               />
               {errors.email ? (
-                <p className="text-[13px] text-[#B91C1C]">
+                <p id="register-email-error" className="text-[13px] text-red-700">
                   {errors.email.message}
                 </p>
               ) : null}
@@ -193,10 +195,12 @@ export function RegisterPage() {
                   autoComplete="given-name"
                   placeholder="First name"
                   disabled={isSubmitting}
+                  aria-invalid={Boolean(errors.first_name)}
+                  aria-describedby={errors.first_name ? "register-first_name-error" : undefined}
                   {...register('first_name')}
                 />
                 {errors.first_name ? (
-                  <p className="text-[13px] text-[#B91C1C]">
+                  <p id="register-first_name-error" className="text-[13px] text-red-700">
                     {errors.first_name.message}
                   </p>
                 ) : null}
@@ -215,10 +219,12 @@ export function RegisterPage() {
                   autoComplete="family-name"
                   placeholder="Last name"
                   disabled={isSubmitting}
+                  aria-invalid={Boolean(errors.last_name)}
+                  aria-describedby={errors.last_name ? "register-last_name-error" : undefined}
                   {...register('last_name')}
                 />
                 {errors.last_name ? (
-                  <p className="text-[13px] text-[#B91C1C]">
+                  <p id="register-last_name-error" className="text-[13px] text-red-700">
                     {errors.last_name.message}
                   </p>
                 ) : null}
@@ -240,6 +246,8 @@ export function RegisterPage() {
                   placeholder="At least 8 characters"
                   disabled={isSubmitting}
                   className="pr-10"
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={errors.password ? "register-password-error" : undefined}
                   {...register('password')}
                 />
                 <Button
@@ -256,7 +264,7 @@ export function RegisterPage() {
                 </Button>
               </div>
               {errors.password ? (
-                <p className="text-[13px] text-[#B91C1C]">
+                <p id="register-password-error" className="text-[13px] text-red-700">
                   {errors.password.message}
                 </p>
               ) : null}
@@ -275,10 +283,12 @@ export function RegisterPage() {
                 autoComplete="new-password"
                 placeholder="Re-enter your password"
                 disabled={isSubmitting}
+                aria-invalid={Boolean(errors.password_confirm)}
+                aria-describedby={errors.password_confirm ? "register-password_confirm-error" : undefined}
                 {...register('password_confirm')}
               />
               {errors.password_confirm ? (
-                <p className="text-[13px] text-[#B91C1C]">
+                <p id="register-password_confirm-error" className="text-[13px] text-red-700">
                   {errors.password_confirm.message}
                 </p>
               ) : null}
@@ -309,7 +319,7 @@ export function RegisterPage() {
               Sign In
             </Link>
           </p>
-        </section>
+        </Card>
       </main>
 
       <footer className="max-w-5xl w-full mx-auto text-center">

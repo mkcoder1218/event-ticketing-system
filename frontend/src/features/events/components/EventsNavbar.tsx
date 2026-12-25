@@ -1,4 +1,5 @@
-import { LogOut, Menu, Ticket, X } from 'lucide-react';
+import { BrandMark } from '../../../components/ui/BrandMark';
+import { LogOut, Menu, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 
@@ -23,10 +24,7 @@ export function EventsNavbar() {
     <header className="sticky top-0 z-30 border-b border-outline-variant bg-surface-card">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-4 sm:px-6">
         <Link to="/" onClick={closeMenu} className="flex shrink-0 items-center gap-2.5 text-ink">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-navy text-white">
-            <Ticket className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <span className="text-xl font-bold tracking-tight">Event SHU</span>
+          <BrandMark />
         </Link>
         <nav aria-label="Primary" className="hidden items-center gap-7 md:flex">
           {links.map(({ to, label, end }) => (
@@ -43,7 +41,7 @@ export function EventsNavbar() {
             </>
           ) : (
             <>
-              <Link to="/login" className="px-3 py-2 text-sm font-medium text-ink hover:text-brand">Sign in</Link>
+              <Button asChild variant="ghost"><Link to="/login">Sign in</Link></Button>
               <Button asChild><Link to="/register">Create account</Link></Button>
             </>
           )}
@@ -61,8 +59,8 @@ export function EventsNavbar() {
             <Button variant="outline" onClick={() => { closeMenu(); logout(); }}>Log out</Button>
           ) : (
             <div className="flex gap-3 border-t border-outline-variant pt-3">
-              <Link to="/login" onClick={closeMenu} className="flex-1 rounded-lg border border-outline-variant px-4 py-2.5 text-center text-sm font-medium text-ink">Sign in</Link>
-              <Link to="/register" onClick={closeMenu} className="flex-1 rounded-lg bg-brand px-4 py-2.5 text-center text-sm font-semibold text-white">Create account</Link>
+              <Button asChild variant="outline" className="flex-1"><Link to="/login" onClick={closeMenu}>Sign in</Link></Button>
+              <Button asChild className="flex-1"><Link to="/register" onClick={closeMenu}>Create account</Link></Button>
             </div>
           )}
         </nav>

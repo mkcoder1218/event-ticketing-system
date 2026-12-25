@@ -5,20 +5,21 @@ import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { cn } from '../../lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg font-medium outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-60 aria-disabled:pointer-events-none aria-disabled:opacity-60',
+  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg font-semibold outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-60 aria-disabled:pointer-events-none aria-disabled:opacity-60',
   {
     variants: {
       variant: {
-        primary: 'bg-brand text-white hover:bg-brand-hover focus-visible:ring-brand',
+        primary: 'bg-primary text-primary-foreground hover:bg-primary-hover focus-visible:ring-ring',
         secondary: 'bg-navy text-white hover:bg-navy-soft focus-visible:ring-navy',
         outline: 'border border-outline-variant bg-surface-card text-ink hover:bg-surface-low focus-visible:ring-brand',
+        link: 'text-brand underline-offset-4 hover:underline focus-visible:ring-ring',
         ghost: 'text-ink-muted hover:text-ink hover:bg-surface-low focus-visible:ring-brand',
         danger: 'bg-red-700 text-white hover:bg-red-800 focus-visible:ring-red-700',
       },
       size: {
-        sm: 'px-3 py-1.5 text-xs',
-        md: 'px-4 py-2 text-sm',
-        lg: 'px-5 py-3 text-sm',
+        sm: 'h-8 px-3 text-xs',
+        md: 'h-11 px-4 text-sm',
+        lg: 'h-11 px-5 text-sm',
         icon: 'size-9',
       },
     },

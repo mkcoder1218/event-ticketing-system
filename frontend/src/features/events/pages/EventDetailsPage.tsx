@@ -1,3 +1,4 @@
+import { InputControl } from '../../../components/ui/Input';
 import {
   AlertCircle,
   ArrowLeft,
@@ -127,12 +128,7 @@ export function EventDetailsPage() {
             This event may have been unpublished, removed, or the link may be
             incorrect.
           </p>
-          <Link
-            to="/events"
-            className="mt-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"
-          >
-            Browse published events
-          </Link>
+          <Button asChild className="mt-2"><Link to="/events">Browse published events</Link></Button>
         </div>
       ) : isError ? (
         <div
@@ -151,14 +147,14 @@ export function EventDetailsPage() {
               <p className="text-sm mt-0.5">{error.message}</p>
             </div>
           </div>
-          <button
+          <Button
             type="button"
             onClick={() => void refetch()}
-            className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-xs font-medium text-[#7F1D1D] border border-[#FCA5A5] hover:bg-rose-50 cursor-pointer shrink-0"
+            variant="outline" size="sm" className="border-red-200 text-red-800 hover:bg-red-50"
           >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Retry</span>
-          </button>
+          </Button>
         </div>
       ) : event ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
@@ -264,7 +260,7 @@ export function EventDetailsPage() {
               </div>
 
               <div className="flex items-center gap-2">
-                <button
+                <Button
                   type="button"
                   aria-label="Decrease quantity"
                   disabled={
@@ -275,11 +271,11 @@ export function EventDetailsPage() {
                   onClick={() =>
                     updateQuantity(quantity - 1, event.ticket_quantity)
                   }
-                  className="w-8 h-8 rounded-lg border border-outline-variant bg-surface-card flex items-center justify-center text-ink hover:bg-surface-low disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                  variant="outline" size="icon" className="size-10"
                 >
                   <Minus className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-                <input
+                </Button>
+                <InputControl
                   id="ticket-quantity-input"
                   type="number"
                   min={1}
@@ -293,9 +289,9 @@ export function EventDetailsPage() {
                       event.ticket_quantity,
                     );
                   }}
-                  className="w-14 text-center rounded-lg border border-outline-variant bg-surface-card py-1.5 text-sm font-medium text-ink tabular-nums focus:border-brand focus:outline-none"
+                  className="h-10 w-16 px-2 text-center font-medium tabular-nums"
                 />
-                <button
+                <Button
                   type="button"
                   aria-label="Increase quantity"
                   disabled={
@@ -306,10 +302,10 @@ export function EventDetailsPage() {
                   onClick={() =>
                     updateQuantity(quantity + 1, event.ticket_quantity)
                   }
-                  className="w-8 h-8 rounded-lg border border-outline-variant bg-surface-card flex items-center justify-center text-ink hover:bg-surface-low disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                  variant="outline" size="icon" className="size-10"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
+                </Button>
               </div>
             </div>
 

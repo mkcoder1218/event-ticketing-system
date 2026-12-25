@@ -1,6 +1,7 @@
 import { forwardRef, useId, type InputHTMLAttributes } from 'react';
 import { cn } from '../../lib/utils';
 import { Label } from './Label';
+import { fieldStyles } from './fieldStyles';
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -34,5 +35,5 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
 export const InputControl = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function InputControl(
   { className, ...props }, ref,
 ) {
-  return <input {...props} ref={ref} data-slot="input" className={cn('w-full rounded-lg border border-outline-variant bg-surface-card px-3.5 py-2.5 text-sm text-ink outline-none transition-[color,border-color,box-shadow] placeholder:text-slate-400 focus-visible:border-brand focus-visible:ring-[3px] focus-visible:ring-brand/15 disabled:cursor-not-allowed disabled:bg-surface-low aria-invalid:border-red-700 aria-invalid:focus-visible:ring-red-700/15', className)} />;
+  return <input {...props} ref={ref} data-slot="input" className={cn(fieldStyles, 'h-11', className)} />;
 });

@@ -1,3 +1,5 @@
+import { Button } from '../../components/ui/Button';
+import { BrandMark } from '../../components/ui/BrandMark';
 import { RouteMotion } from '../../components/motion/RouteMotion';
 import {
   Calendar,
@@ -127,10 +129,7 @@ export function AuthenticatedLayout() {
           onClick={() => setSidebarOpen(false)}
           className="flex items-center gap-2.5 px-2 text-ink"
         >
-          <span className="w-8 h-8 rounded-lg bg-navy text-white flex items-center justify-center">
-            <Ticket className="w-4 h-4" aria-hidden="true" />
-          </span>
-          <span className="text-lg font-semibold tracking-tight">Eventra</span>
+          <BrandMark />
         </Link>
 
         <nav aria-label="Workspace navigation" className="space-y-1">
@@ -179,14 +178,14 @@ export function AuthenticatedLayout() {
           />
           <aside className="relative z-10 w-64 max-w-[80vw] bg-surface-card border-r border-outline-variant h-full">
             <div className="flex justify-end p-2 lg:hidden">
-              <button
+              <Button
                 type="button"
                 onClick={() => setSidebarOpen(false)}
                 aria-label="Close sidebar"
-                className="rounded-lg p-1.5 text-ink-muted hover:bg-surface-low hover:text-ink"
+                variant="ghost" size="icon"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
-              </button>
+              </Button>
             </div>
             {sidebarContent}
           </aside>
@@ -196,29 +195,29 @@ export function AuthenticatedLayout() {
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="sticky top-0 z-30 h-16 border-b border-outline-variant bg-surface-card px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <button
+            <Button
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open navigation menu"
-              className="lg:hidden rounded-lg border border-outline-variant p-2 text-ink hover:bg-surface-low"
+              variant="outline" size="icon" className="lg:hidden"
             >
               <Menu className="w-4 h-4" aria-hidden="true" />
-            </button>
+            </Button>
             <Badge variant="brand">{ROLE_LABELS[user.role]}</Badge>
           </div>
 
           <Dropdown
             trigger={
-              <button
+              <Button
                 type="button"
-                className="inline-flex items-center gap-2 rounded-lg border border-outline-variant bg-surface-card px-3 py-1.5 text-sm font-medium text-ink hover:bg-surface-low transition-colors duration-120 cursor-pointer"
+                variant="outline" className="px-3"
               >
                 <span className="max-w-[140px] truncate">{user.username}</span>
                 <ChevronDown
                   className="w-4 h-4 text-ink-muted"
                   aria-hidden="true"
                 />
-              </button>
+              </Button>
             }
             items={accountMenuItems}
           />

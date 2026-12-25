@@ -1,14 +1,13 @@
+import { SearchInput } from '../../../components/ui/SearchInput';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Eye,
-  Search,
   Shield,
   Trash2,
   UserCog,
   UserPlus,
   Users,
-  X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
@@ -281,30 +280,13 @@ export function UsersAdminPage() {
       ) : null}
 
       <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
-        <div className="flex-1 bg-surface-card border border-outline-variant rounded-lg px-3 py-1.5 flex items-center gap-2">
-          <Search
-            className="w-4 h-4 text-ink-muted shrink-0"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search users by name, username, or email..."
-            aria-label="Search users"
-            className="w-full py-1 bg-transparent text-sm text-ink placeholder:text-slate-400 focus:outline-none"
-          />
-          {searchQuery ? (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              aria-label="Clear search"
-              className="text-ink-muted hover:text-ink cursor-pointer"
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-            </button>
-          ) : null}
-        </div>
+        <SearchInput
+          value={searchQuery}
+          onValueChange={setSearchQuery}
+          placeholder="Search users by name, username, or email..."
+          ariaLabel="Search users"
+          className="flex-1"
+        />
 
         {isSystemAdmin ? (
           <Select
@@ -395,31 +377,31 @@ export function UsersAdminPage() {
                       {isSystemAdmin ? (
                         <td className="px-6 py-4 text-right">
                           <div className="inline-flex items-center gap-3">
-                            <button
+                            <Button
                               type="button"
                               onClick={() => setViewTarget(u)}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink hover:underline cursor-pointer"
+                              variant="ghost" size="sm" className="h-auto gap-1 px-1.5 py-1"
                             >
                               <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                               <span>View</span>
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                               type="button"
                               onClick={() => openEditModal(u)}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline cursor-pointer"
+                              variant="link" size="sm" className="h-auto gap-1 px-1.5 py-1"
                             >
                               <UserCog className="w-3.5 h-3.5" aria-hidden="true" />
                               <span>Edit</span>
-                            </button>
+                            </Button>
                             {u.id !== currentUser?.id ? (
-                              <button
+                              <Button
                                 type="button"
                                 onClick={() => setDeleteTarget(u)}
-                                className="inline-flex items-center gap-1 text-xs font-medium text-[#B91C1C] hover:underline cursor-pointer"
+                                variant="ghost" size="sm" className="h-auto gap-1 px-1.5 py-1 text-red-700 hover:bg-red-50 hover:text-red-800"
                               >
                                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                                 <span>Delete</span>
-                              </button>
+                              </Button>
                             ) : null}
                           </div>
                         </td>

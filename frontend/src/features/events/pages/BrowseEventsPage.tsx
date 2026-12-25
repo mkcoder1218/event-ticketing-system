@@ -1,4 +1,6 @@
-import { AlertCircle, ArrowUpDown, CalendarX2, RefreshCw, Search, X } from 'lucide-react';
+import { Button } from '../../../components/ui/Button';
+import { SearchInput } from '../../../components/ui/SearchInput';
+import { AlertCircle, ArrowUpDown, CalendarX2, RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
@@ -84,34 +86,16 @@ export function BrowseEventsPage() {
         </p>
       </div>
 
-      <div className="mb-8 bg-surface-card border border-outline-variant rounded-lg p-2 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-        <div className="flex-1 flex items-center gap-2">
-          <Search
-            className="w-4 h-4 text-ink-muted ml-2.5 shrink-0"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => handleQueryChange(e.target.value)}
-            placeholder="Filter events by title, venue, or address..."
-            aria-label="Filter published events"
-            className="w-full py-2 px-1 bg-transparent text-sm text-ink placeholder:text-slate-400 focus:outline-none"
-          />
-          {query ? (
-            <button
-              type="button"
-              onClick={() => handleQueryChange('')}
-              aria-label="Clear search"
-              className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:text-ink hover:bg-surface-low cursor-pointer shrink-0"
-            >
-              <X className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Clear</span>
-            </button>
-          ) : null}
-        </div>
+      <div className="mb-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <SearchInput
+          value={query}
+          onValueChange={handleQueryChange}
+          placeholder="Filter events by title, venue, or address..."
+          ariaLabel="Filter published events"
+          className="flex-1"
+        />
 
-        <div className="sm:border-l border-outline-variant sm:pl-2 flex items-center">
+        <div className="flex items-center">
           <Select
             id="events-sort"
             ariaLabel="Sort events"
@@ -143,14 +127,14 @@ export function BrowseEventsPage() {
               <p className="text-sm mt-0.5">{error.message}</p>
             </div>
           </div>
-          <button
+          <Button
             type="button"
             onClick={() => void refetch()}
-            className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-xs font-medium text-[#7F1D1D] border border-[#FCA5A5] hover:bg-rose-50 cursor-pointer shrink-0"
+            variant="outline" size="sm" className="border-red-200 text-red-800 hover:bg-red-50"
           >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Retry</span>
-          </button>
+          </Button>
         </div>
       ) : filteredAndSortedEvents.length === 0 ? (
         <div className="rounded-xl border border-outline-variant bg-surface-card p-12 text-center flex flex-col items-center gap-3">
@@ -166,13 +150,13 @@ export function BrowseEventsPage() {
               : 'There are no published events right now. Please check back later.'}
           </p>
           {query.trim() ? (
-            <button
+            <Button
               type="button"
               onClick={() => handleQueryChange('')}
-              className="mt-2 rounded-lg bg-brand px-4 py-2 text-xs font-medium text-white hover:bg-brand-hover cursor-pointer"
+              size="sm" className="mt-2"
             >
               Show all events
-            </button>
+            </Button>
           ) : null}
         </div>
       ) : (

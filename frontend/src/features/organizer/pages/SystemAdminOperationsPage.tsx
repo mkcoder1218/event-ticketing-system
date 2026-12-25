@@ -1,4 +1,5 @@
-import { Eye, QrCode, Receipt, Search, Trash2, X } from 'lucide-react';
+import { SearchInput } from '../../../components/ui/SearchInput';
+import { Eye, QrCode, Receipt, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { Badge, type BadgeVariant } from '../../../components/ui/Badge';
@@ -102,61 +103,35 @@ export function SystemAdminOperationsPage() {
           aria-label="System operations sections"
           className="flex items-center gap-2"
         >
-          <button
+          <Button
             type="button"
             role="tab"
             aria-selected={activeTab === 'purchases'}
             onClick={() => setActiveTab('purchases')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-              activeTab === 'purchases'
-                ? 'bg-navy text-white'
-                : 'bg-surface-card border border-outline-variant text-ink-muted hover:text-ink'
-            }`}
+            variant={activeTab === 'purchases' ? 'primary' : 'outline'} size="sm"
           >
             <Receipt className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Purchases ({purchasesQuery.data?.length ?? 0})</span>
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             role="tab"
             aria-selected={activeTab === 'checkins'}
             onClick={() => setActiveTab('checkins')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-              activeTab === 'checkins'
-                ? 'bg-navy text-white'
-                : 'bg-surface-card border border-outline-variant text-ink-muted hover:text-ink'
-            }`}
+            variant={activeTab === 'checkins' ? 'primary' : 'outline'} size="sm"
           >
             <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Check-ins ({checkInsQuery.data?.length ?? 0})</span>
-          </button>
+          </Button>
         </div>
 
-        <div className="flex-1 max-w-md bg-surface-card border border-outline-variant rounded-lg px-3 py-1.5 flex items-center gap-2">
-          <Search className="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={
-              activeTab === 'purchases'
-                ? 'Search purchases by attendee, event, or ID...'
-                : 'Search check-ins by ticket UUID, attendee, or staff...'
-            }
-            aria-label="Search system operations"
-            className="w-full py-1 bg-transparent text-sm text-ink placeholder:text-slate-400 focus:outline-none"
-          />
-          {searchQuery ? (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              aria-label="Clear search"
-              className="text-ink-muted hover:text-ink cursor-pointer"
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-            </button>
-          ) : null}
-        </div>
+        <SearchInput
+          value={searchQuery}
+          onValueChange={setSearchQuery}
+          placeholder={activeTab === 'purchases' ? 'Search purchases by attendee, event, or ID...' : 'Search check-ins by ticket UUID, attendee, or staff...'}
+          ariaLabel="Search system operations"
+          className="flex-1 max-w-md"
+        />
       </div>
 
       {activeTab === 'purchases' ? (
@@ -232,23 +207,23 @@ export function SystemAdminOperationsPage() {
                       </td>
                       <td className="px-6 py-4 text-right">
                         <div className="inline-flex items-center gap-3">
-                          <button
+                          <Button
                             type="button"
                             onClick={() => setViewPurchase(p)}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink hover:underline cursor-pointer"
+                            variant="ghost" size="sm" className="h-auto gap-1 px-1.5 py-1"
                           >
                             <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>View</span>
-                          </button>
+                          </Button>
                           {p.status !== 'succeeded' && p.tickets_count === 0 ? (
-                            <button
+                            <Button
                               type="button"
                               onClick={() => setDeletePurchaseTarget(p)}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-[#B91C1C] hover:underline cursor-pointer"
+                              variant="ghost" size="sm" className="h-auto gap-1 px-1.5 py-1 text-red-700 hover:bg-red-50 hover:text-red-800"
                             >
                               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                               <span>Delete</span>
-                            </button>
+                            </Button>
                           ) : null}
                         </div>
                       </td>
@@ -321,22 +296,22 @@ export function SystemAdminOperationsPage() {
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="inline-flex items-center gap-3">
-                        <button
+                        <Button
                           type="button"
                           onClick={() => setViewCheckIn(c)}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink hover:underline cursor-pointer"
+                          variant="ghost" size="sm" className="h-auto gap-1 px-1.5 py-1"
                         >
                           <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>View</span>
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="button"
                           onClick={() => setDeleteCheckInTarget(c)}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-[#B91C1C] hover:underline cursor-pointer"
+                          variant="ghost" size="sm" className="h-auto gap-1 px-1.5 py-1 text-red-700 hover:bg-red-50 hover:text-red-800"
                         >
                           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Revoke</span>
-                        </button>
+                        </Button>
                       </div>
                     </td>
                   </tr>

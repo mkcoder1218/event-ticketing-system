@@ -1,3 +1,4 @@
+import { BrandMark } from '../../../components/ui/BrandMark';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   CheckCircle2,
@@ -5,13 +6,13 @@ import {
   EyeOff,
   Loader2,
   ShieldAlert,
-  Ticket,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate, type Location } from 'react-router-dom';
 
 import { Button } from '../../../components/ui/Button';
+import { Card } from '../../../components/ui/Card';
 import { InputControl } from '../../../components/ui/Input';
 import { Label } from '../../../components/ui/Label';
 import { ApiClientError } from '../../../lib/api/errors';
@@ -86,18 +87,15 @@ export function LoginPage() {
     <div className="min-h-screen bg-surface text-ink flex flex-col justify-between p-6">
       <header className="max-w-5xl w-full mx-auto flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2.5 text-ink">
-          <span className="w-8 h-8 rounded-lg bg-navy text-white flex items-center justify-center">
-            <Ticket className="w-4 h-4" aria-hidden="true" />
-          </span>
-          <span className="text-lg font-semibold tracking-tight">Eventra</span>
+          <BrandMark />
         </Link>
       </header>
 
       <main className="max-w-md w-full mx-auto my-8">
-        <section className="bg-surface-card border border-outline-variant rounded-xl p-8 shadow-xs flex flex-col gap-6">
+        <Card className="p-6 sm:p-8 flex flex-col gap-6">
           <div className="flex flex-col gap-1.5">
             <h1 className="text-[22px] leading-7 font-semibold tracking-tight text-ink">
-              Sign in to Eventra
+              Sign in to Event SHU
             </h1>
             <p className="text-sm text-ink-muted">
               Access your tickets, organizer workspace, or gate console.
@@ -150,10 +148,12 @@ export function LoginPage() {
                 autoComplete="username"
                 placeholder="Enter your username"
                 disabled={isSubmitting}
+                aria-invalid={Boolean(errors.username)}
+                aria-describedby={errors.username ? "login-username-error" : undefined}
                 {...register('username')}
               />
               {errors.username ? (
-                <p className="text-[13px] text-[#B91C1C]">
+                <p id="login-username-error" className="text-[13px] text-red-700">
                   {errors.username.message}
                 </p>
               ) : null}
@@ -174,6 +174,8 @@ export function LoginPage() {
                   placeholder="Enter your password"
                   disabled={isSubmitting}
                   className="pr-10"
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={errors.password ? "login-password-error" : undefined}
                   {...register('password')}
                 />
                 <Button
@@ -190,7 +192,7 @@ export function LoginPage() {
                 </Button>
               </div>
               {errors.password ? (
-                <p className="text-[13px] text-[#B91C1C]">
+                <p id="login-password-error" className="text-[13px] text-red-700">
                   {errors.password.message}
                 </p>
               ) : null}
@@ -213,7 +215,7 @@ export function LoginPage() {
           </form>
 
           <p className="text-[13px] text-ink-muted text-center pt-3 border-t border-outline-variant">
-            New to Eventra?{' '}
+            New to Event SHU?{' '}
             <Link
               to="/register"
               className="text-xs font-medium text-brand hover:underline"
@@ -221,12 +223,12 @@ export function LoginPage() {
               Create an account
             </Link>
           </p>
-        </section>
+        </Card>
       </main>
 
       <footer className="max-w-5xl w-full mx-auto text-center">
         <span className="text-[13px] text-ink-muted">
-          Protected by Eventra Session Security
+          Protected by Event SHU Session Security
         </span>
       </footer>
     </div>

@@ -1,3 +1,4 @@
+import { Button } from './Button';
 import {
   AlertCircle,
   CheckCircle2,
@@ -53,14 +54,14 @@ export function Toast({
         <span className="text-[13px] leading-[19px]">{message}</span>
       </div>
       {onDismiss ? (
-        <button
+        <Button
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss notification"
-          className="rounded p-0.5 opacity-70 hover:opacity-100 cursor-pointer"
+          variant="ghost" size="icon" className="size-6 text-current hover:bg-black/5 hover:text-current"
         >
           <X className="w-3.5 h-3.5" aria-hidden="true" />
-        </button>
+        </Button>
       ) : null}
     </div>
   );

@@ -1,4 +1,4 @@
-import { Ticket } from 'lucide-react';
+import { BrandMark } from '../../../components/ui/BrandMark';
 import { Link } from 'react-router-dom';
 
 export function EventsFooter() {
@@ -7,10 +7,7 @@ export function EventsFooter() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 grid grid-cols-1 md:grid-cols-12 gap-8">
         <div className="md:col-span-5 flex flex-col gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-lg bg-brand-hover text-white flex items-center justify-center">
-              <Ticket className="w-4 h-4" aria-hidden="true" />
-            </span>
-            <span className="text-lg font-semibold tracking-tight">Event SHU</span>
+            <BrandMark />
           </div>
           <p className="text-sm text-slate-300 max-w-sm">
             Ticketing infrastructure for cultural institutions, independent

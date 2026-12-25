@@ -167,19 +167,16 @@ export function OrganizerEventsPage() {
         className="flex flex-wrap items-center gap-2"
       >
         {(['all', 'published', 'draft', 'cancelled'] as const).map((tab) => (
-          <button
+          <Button
             key={tab}
             type="button"
             role="tab"
             aria-selected={statusFilter === tab}
             onClick={() => setStatusFilter(tab)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium capitalize transition-colors duration-120 cursor-pointer ${statusFilter === tab
-              ? 'bg-navy text-white'
-              : 'bg-surface-card border border-outline-variant text-ink-muted hover:text-ink'
-              }`}
+            variant={statusFilter === tab ? "primary" : "outline"} size="sm" className="capitalize"
           >
             {tab}
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -266,23 +263,23 @@ export function OrganizerEventsPage() {
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="inline-flex flex-wrap items-center justify-end gap-3">
-                        <button
+                        <Button
                           type="button"
                           onClick={() => setViewTarget(event)}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink hover:underline cursor-pointer"
+                          variant="ghost" size="sm" className="h-auto gap-1 px-1.5 py-1"
                         >
                           <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>View</span>
-                        </button>
+                        </Button>
                         {event.status === 'draft' ? (
-                          <button
+                          <Button
                             type="button"
                             onClick={() => setPublishTarget(event)}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-[#15803D] hover:underline cursor-pointer"
+                            variant="ghost" size="sm" className="h-auto gap-1 px-1.5 py-1 text-green-700 hover:bg-green-50 hover:text-green-800"
                           >
                             <Send className="w-3 h-3" aria-hidden="true" />
                             <span>Publish</span>
-                          </button>
+                          </Button>
                         ) : null}
                         <Link
                           to={`/organizer/events/${event.slug}/tickets`}
@@ -298,24 +295,24 @@ export function OrganizerEventsPage() {
                             >
                               Edit
                             </Link>
-                            <button
+                            <Button
                               type="button"
                               onClick={() => setCancelTarget(event)}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-[#B45309] hover:underline cursor-pointer"
+                              variant="ghost" size="sm" className="h-auto gap-1 px-1.5 py-1 text-amber-700 hover:bg-amber-50 hover:text-amber-800"
                             >
                               <Ban className="w-3 h-3" aria-hidden="true" />
                               <span>Cancel</span>
-                            </button>
+                            </Button>
                           </>
                         ) : null}
-                        <button
+                        <Button
                           type="button"
                           onClick={() => setDeleteTarget(event)}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-[#B91C1C] hover:underline cursor-pointer"
+                          variant="ghost" size="sm" className="h-auto gap-1 px-1.5 py-1 text-red-700 hover:bg-red-50 hover:text-red-800"
                         >
                           <Trash2 className="w-3 h-3" aria-hidden="true" />
                           <span>Delete</span>
-                        </button>
+                        </Button>
                       </div>
                     </td>
                   </tr>

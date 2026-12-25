@@ -3,6 +3,7 @@ import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import { cn } from '../../lib/utils';
 import { Label } from './Label';
+import { fieldStyles } from './fieldStyles';
 
 export interface SelectOption {
   value: string;
@@ -36,7 +37,7 @@ export function Select({ id, label, ariaLabel, value, options, placeholder = 'Se
     <div className={cn('flex flex-col gap-1.5', className)}>
       {label && <Label htmlFor={controlId}>{label}</Label>}
       <SelectPrimitive.Root value={selected ? encodeValue(value) : ''} disabled={disabled} onValueChange={(next) => onChange(next.slice('option:'.length))}>
-        <SelectPrimitive.Trigger id={controlId} data-slot="select-trigger" aria-label={label ? undefined : ariaLabel} aria-invalid={Boolean(error)} aria-describedby={error ? controlId + '-error' : undefined} className="group flex w-full items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-card px-3.5 py-2.5 text-left text-sm text-ink outline-none hover:border-slate-400 focus-visible:border-brand focus-visible:ring-[3px] focus-visible:ring-brand/15 disabled:bg-surface-low disabled:cursor-not-allowed data-placeholder:text-slate-400 aria-invalid:border-red-700">
+        <SelectPrimitive.Trigger id={controlId} data-slot="select-trigger" aria-label={label ? undefined : ariaLabel} aria-invalid={Boolean(error)} aria-describedby={error ? controlId + '-error' : undefined} className={cn(fieldStyles, 'group flex h-11 items-center justify-between gap-2 text-left data-placeholder:text-muted-foreground')}>
           <span className="flex min-w-0 items-center gap-2">
             {leftIcon && <span className="shrink-0 text-ink-muted">{leftIcon}</span>}
             <span className="truncate"><SelectPrimitive.Value placeholder={placeholder} /></span>
